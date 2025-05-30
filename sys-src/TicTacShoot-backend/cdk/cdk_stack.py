@@ -4,6 +4,7 @@ from aws_cdk import (
     aws_s3 as s3,
     aws_s3_deployment as s3deploy,
     aws_lambda as _lambda,
+    aws_apigatewayv2 as apigwv2,
 )
 from constructs import Construct
 
@@ -38,4 +39,43 @@ class TicTacShootStack(Stack):
             handler="lambda.handler",
             code=_lambda.Code.from_asset("../../TicTacShoot-backend/lambda/"),
 
+        )
+
+
+        # WebSocket API
+        ws_api = apigwv2.CfnApi(
+            self, "TicTacShootWebSocketAPI",
+            name="TicTacShootWebSocketAPI",
+            protocol_type="WEBSOCKET",
+            route_selection_expression="$request.body.action"
+        )
+
+
+        integration = apigwv2.CfnIntegration(
+            self, "WebSocketIntegration",
+            api_id=ws_api.ref,
+            integration_type="AWS_PROXY",
+            integration_uri = lambda_fn.function_arn,
+            integration_method="POST"
+        )
+
+
+        route = apigwv2.CfnRoute(
+            self, "$connectRoute",
+            api_id=ws_api.ref,
+            route_key= "$connect",
+            authorization_type="NONE",
+            target=f"integrations/{integration.ref}"
+        )
+
+        deployment = apigwv2.CfnDeployment(self, "WebSocketDeployment", api_id=ws_api.ref)
+        deployment.add_dependency(route)
+
+        
+        apigwv2.CfnStage(
+            self, "WebSocketStage",
+            api_id=ws_api.ref,
+            auto_deploy=True,
+            deployment_id=deployment.ref,
+            stage_name="prod"
         )
