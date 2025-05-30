@@ -5,6 +5,7 @@ from aws_cdk import (
     aws_s3_deployment as s3deploy,
     aws_lambda as _lambda,
     aws_apigatewayv2 as apigwv2,
+    aws_iam,
 )
 from constructs import Construct
 
@@ -50,7 +51,6 @@ class TicTacShootStack(Stack):
             route_selection_expression="$request.body.action"
         )
 
-
         integration = apigwv2.CfnIntegration(
             self, "WebSocketIntegration",
             api_id=ws_api.ref,
@@ -78,4 +78,14 @@ class TicTacShootStack(Stack):
             auto_deploy=True,
             deployment_id=deployment.ref,
             stage_name="prod"
+        )
+
+        
+        # Berechtigungen für die Lambda-Funktion
+        _lambda.CfnPermission(
+            self, "WebSocketLambdaInvokePermission",
+            action="lambda:InvokeFunction",
+            function_name=lambda_fn.function_name,
+            principal="apigateway.amazonaws.com",
+            source_arn=f"arn:aws:execute-api:{self.region}:{self.account}:{ws_api.ref}/*"
         )
