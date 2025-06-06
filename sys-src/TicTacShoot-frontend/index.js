@@ -1,5 +1,5 @@
 const statusText = document.getElementById("status")
-const socket = new WebSocket("wss://mlkucs8s8k.execute-api.eu-central-1.amazonaws.com/prod/")
+const socket = new WebSocket("wss://qahks627p4.execute-api.eu-central-1.amazonaws.com/prod/")
 
 socket.onopen = () => {
       statusText.textContent = "Erfolgreich mit dem Websocket verbunden";

@@ -1,2 +1,5 @@
 aws-cdk-lib
 constructs
+boto3
+pytest
+moto

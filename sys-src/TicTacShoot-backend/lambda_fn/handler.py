@@ -5,4 +5,3 @@ def handler(event, context):
     if route_key == "$connect":
         print("Neue Verbindung hergestellt.")
         return {"statusCode": 200}
-                

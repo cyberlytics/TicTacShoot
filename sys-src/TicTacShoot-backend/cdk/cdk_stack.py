@@ -5,7 +5,7 @@ from aws_cdk import (
     aws_s3_deployment as s3deploy,
     aws_lambda as _lambda,
     aws_apigatewayv2 as apigwv2,
-    aws_iam,
+    aws_dynamodb as dynamodb
 )
 from constructs import Construct
 
@@ -34,13 +34,22 @@ class TicTacShootStack(Stack):
         )
 
         
+        database = dynamodb.Table(
+            self,"TicTacShootTable",
+            partition_key=dynamodb.Attribute(name="roomId", type=dynamodb.AttributeType.STRING),
+            billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+        )
+        
         lambda_fn = _lambda.Function(
             self, "Lambda",
             runtime=_lambda.Runtime.PYTHON_3_11,
-            handler="lambda.handler",
-            code=_lambda.Code.from_asset("../../TicTacShoot-backend/lambda/"),
-
+            handler="handler.handler",
+            code=_lambda.Code.from_asset("../../TicTacShoot-backend/lambda_fn/"),
+            environment={
+                "database": "TicTacShootTable"
+            }
         )
+        database.grant_read_write_data(lambda_fn)
 
 
         # WebSocket API
