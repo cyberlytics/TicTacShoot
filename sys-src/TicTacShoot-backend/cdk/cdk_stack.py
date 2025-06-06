@@ -5,7 +5,8 @@ from aws_cdk import (
     aws_s3_deployment as s3deploy,
     aws_lambda as _lambda,
     aws_apigatewayv2 as apigwv2,
-    aws_dynamodb as dynamodb
+    aws_dynamodb as dynamodb,
+    aws_iam as iam
 )
 from constructs import Construct
 
@@ -68,17 +69,17 @@ class TicTacShootStack(Stack):
             integration_method="POST"
         )
 
-
-        route = apigwv2.CfnRoute(
-            self, "$connectRoute",
-            api_id=ws_api.ref,
-            route_key= "$connect",
-            authorization_type="NONE",
-            target=f"integrations/{integration.ref}"
-        )
-
         deployment = apigwv2.CfnDeployment(self, "WebSocketDeployment", api_id=ws_api.ref)
-        deployment.add_dependency(route)
+        for route in ["$connect","test"]:
+            route_element = apigwv2.CfnRoute(
+                self, f"{route}Route",
+                api_id=ws_api.ref,
+                route_key= route,
+                authorization_type="NONE",
+                target=f"integrations/{integration.ref}"
+            )
+
+            deployment.add_dependency(route_element)
 
         
         apigwv2.CfnStage(
@@ -97,4 +98,14 @@ class TicTacShootStack(Stack):
             function_name=lambda_fn.function_name,
             principal="apigateway.amazonaws.com",
             source_arn=f"arn:aws:execute-api:{self.region}:{self.account}:{ws_api.ref}/*"
+        )
+
+        lambda_fn.add_to_role_policy(
+            iam.PolicyStatement(
+                actions=["execute-api:ManageConnections"],
+                resources=[
+                    f"arn:aws:execute-api:{self.region}:{self.account}:{ws_api.ref}/prod/POST/@connections/*",
+                    f"arn:aws:execute-api:{self.region}:{self.account}:{ws_api.ref}/prod/*/@connections/*"
+                ]
+            )
         )

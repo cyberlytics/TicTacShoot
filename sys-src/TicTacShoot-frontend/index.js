@@ -12,3 +12,14 @@ socket.onerror = () => {
 function test(){
     socket.send(JSON.stringify({ action: "test" }));
 }
+
+
+socket.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      console.log("Empfangen:", message);
+      console.log("AMK", message)
+
+      if (message.action === "test") {
+        statusText.textContent = "🟢 Gegner beigetreten! Spiel startet...";
+      }
+    };
