@@ -3,6 +3,7 @@ import json
 import os
 import random
 import string
+from datetime import datetime
 # Lambda-Funktion für WebSocket-Verbindungen
 
 dynamodb = boto3.resource("dynamodb", region_name="eu-central-1")
@@ -39,8 +40,10 @@ def generate_room_code():
 def handle_create_room(event, connection_id, api):
     room_code = generate_room_code()
     print("ROOMCODE: " + room_code)
+    time_created = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
     db.put_item(Item={
         "roomId": room_code,
+        "timeCreated": time_created,
         "connections": [connection_id]
     })
 

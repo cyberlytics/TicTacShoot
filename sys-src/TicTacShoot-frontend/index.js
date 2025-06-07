@@ -13,7 +13,6 @@ function test(){
     socket.send(JSON.stringify({ action: "test" }));
 }
 function createRoom() {
-    alert("MACH RAUM")
     socket.send(JSON.stringify({ action: "createRoom" }));
 }
 

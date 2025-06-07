@@ -32,6 +32,10 @@ class TicTacShootStack(Stack):
             sources=[s3deploy.Source.asset("../../TicTacShoot-frontend/")],
             destination_bucket=website_bucket,
             retain_on_delete=False,
+            # Fixed caching issues 
+            cache_control=[
+                s3deploy.CacheControl.from_string("no-cache, no-store, must-revalidate")
+                ]
         )
 
         # DynamoDB-Tabelle für die Spielräume
