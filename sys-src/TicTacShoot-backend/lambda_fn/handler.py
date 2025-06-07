@@ -63,7 +63,7 @@ def handle_create_room(event, connection_id, api):
         print(f"Fehler beim Erstellen des Raums: {str(e)}")
         try:
                 error_message = {
-                    "action": "error",
+                    "action": "errorCreatingRoom",
                     "message": "Fehler beim Erstellen des Raums"
                 }
                 api.post_to_connection(

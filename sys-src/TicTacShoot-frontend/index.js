@@ -40,6 +40,9 @@ socket.onmessage = (event) => {
       if (message.action === "roomCreated") {
         statusText.textContent = "Raum erstellt! Dein Raumcode: " + message.roomCode;
       }
+      if (message.action === "errorCreatingRoom") {
+        statusText.textContent = message.message;
+      }
       if (message.action === "roomJoined") {
         if (message.success) {
           statusText.textContent = "Du bist dem Raum beigetreten: " + message.roomCode;
