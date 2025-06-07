@@ -38,27 +38,42 @@ def generate_room_code():
     return ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
 
 def handle_create_room(event, connection_id, api):
-    room_code = generate_room_code()
-    print("ROOMCODE: " + room_code)
-    time_created = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
-    db.put_item(Item={
-        "roomId": room_code,
-        "timeCreated": time_created,
-        "connections": [connection_id]
-    })
+    try:
+        room_code = generate_room_code()
+        print("ROOMCODE: " + room_code)
+        time_created = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
+        db.put_item(Item={
+            "roomId": room_code,
+            "timeCreated": time_created,
+            "connections": [connection_id]
+        })
 
-    message = {
-        "action": "roomCreated",
-        "roomCode": room_code
-    }
+        message = {
+            "action": "roomCreated",
+            "roomCode": room_code
+        }
 
-    api.post_to_connection(
-        ConnectionId=connection_id,
-        Data=json.dumps(message).encode("utf-8")
-    )
-    print("creating room")
-    
-
+        api.post_to_connection(
+            ConnectionId=connection_id,
+            Data=json.dumps(message).encode("utf-8")
+        )
+        print("creating room")
+        return {"statusCode": 200}
+    except Exception as e:
+        print(f"Fehler beim Erstellen des Raums: {str(e)}")
+        try:
+                error_message = {
+                    "action": "error",
+                    "message": "Fehler beim Erstellen des Raums"
+                }
+                api.post_to_connection(
+                    ConnectionId=connection_id,
+                    Data=json.dumps(error_message).encode("utf-8")
+                )
+        except:
+            pass
+        return {"statusCode": 500}
+        
 def handle_join_room(event, connection_id,api):
     pass
 

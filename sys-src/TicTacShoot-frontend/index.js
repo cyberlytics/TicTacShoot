@@ -37,10 +37,10 @@ socket.onmessage = (event) => {
         statusText.textContent = "Gegner beigetreten! Spiel startet...";
       }
 
-      if (message.action === "createRoom") {
+      if (message.action === "roomCreated") {
         statusText.textContent = "Raum erstellt! Dein Raumcode: " + message.roomCode;
       }
-      if (message.action === "joinRoom") {
+      if (message.action === "roomJoined") {
         if (message.success) {
           statusText.textContent = "Du bist dem Raum beigetreten: " + message.roomCode;
         } else {
