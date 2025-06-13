@@ -4,14 +4,17 @@ import os
 import random
 import string
 from datetime import datetime
+
 # Lambda-Funktion für WebSocket-Verbindungen
 
+API_URL = "sjmclfxhof.execute-api.eu-central-1.amazonaws.com/prod/"
 dynamodb = boto3.resource("dynamodb", region_name="eu-central-1")
 db = dynamodb.Table(os.environ.get("database"))
 
+
 def handler(event, context):
     print("Event: ", event)
-    api = boto3.client("apigatewaymanagementapi", endpoint_url="https://qahks627p4.execute-api.eu-central-1.amazonaws.com/prod/")
+    api = boto3.client("apigatewaymanagementapi", endpoint_url=f"https://{API_URL}")
     route_key = event.get("requestContext", {}).get("routeKey")
     connection_id = event.get("requestContext", {}).get("connectionId")
 
@@ -21,77 +24,156 @@ def handler(event, context):
     if route_key == "$connect":
         print("Neue Verbindung hergestellt.")
         return {"statusCode": 200}
-    
+
     if route_key == "test":
         return handle_test(event, connection_id, api)
-    
+
     if route_key == "createRoom":
-         return handle_create_room(event, connection_id,api)
+        return handle_create_room(event, connection_id, api)
 
     if route_key == "joinRoom":
-         return handle_join_room(event,connection_id,api)
-        
-    return {"statusCode": 400, "body":"Unknown route"}
+        return handle_join_room(event, connection_id, api)
+
+    return {"statusCode": 400, "body": "Unknown route"}
 
 
 def generate_room_code():
-    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
+    return "".join(random.choices(string.ascii_uppercase + string.digits, k=4))
+
 
 def handle_create_room(event, connection_id, api):
     try:
         room_code = generate_room_code()
         print("ROOMCODE: " + room_code)
         time_created = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
-        db.put_item(Item={
-            "roomId": room_code,
-            "timeCreated": time_created,
-            "connections": [connection_id]
-        })
+        db.put_item(
+            Item={
+                "roomId": room_code,
+                "timeCreated": time_created,
+                "connections": [connection_id],
+            }
+        )
 
-        message = {
-            "action": "roomCreated",
-            "roomCode": room_code
-        }
+        message = {"action": "createRoom", "roomCode": room_code}
 
         api.post_to_connection(
-            ConnectionId=connection_id,
-            Data=json.dumps(message).encode("utf-8")
+            ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
         )
+
         print("creating room")
         return {"statusCode": 200}
+
     except Exception as e:
         print(f"Fehler beim Erstellen des Raums: {str(e)}")
         try:
-                error_message = {
-                    "action": "errorCreatingRoom",
-                    "message": "Fehler beim Erstellen des Raums"
-                }
-                api.post_to_connection(
-                    ConnectionId=connection_id,
-                    Data=json.dumps(error_message).encode("utf-8")
-                )
+            error_message = {
+                "action": "errorCreatingRoom",
+                "message": "Fehler beim Erstellen des Raums",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(error_message).encode("utf-8"),
+            )
         except:
             pass
         return {"statusCode": 500}
-        
-def handle_join_room(event, connection_id,api):
-    pass
 
-def handle_test(event, connection_id,api):
+
+def handle_join_room(event, connection_id, api):
+    try:
+        body = json.loads(event.get("body", "{}"))
+        room_code = body.get("roomCode")
+
+        if not room_code:
+            error_message = {
+                "action": "joinRoom",
+                "success": False,
+                "message": "No room code provided",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(error_message).encode("utf-8"),
+            )
+            return {"statusCode": 400}
+
+        response = db.get_item(Key={"roomId": room_code})
+        room = response.get("Item")
+
+        # room doesnt exist
+        if not room:
+            message = {
+                "action": "joinRoom",
+                "success": False,
+                "message": "room not found",
+            }
+
+        # room is full
+        elif len(room["connections"]) >= 2:
+            message = {
+                "action": "joinRoom",
+                "success": False,
+                "message": "Room is full",
+            }
+
+        # user is already in the room
+        elif connection_id in room["connections"]:
+            message = {
+                "action": "joinRoom",
+                "success": True,
+                "roomCode": room_code,
+                "message": "Already in room",
+            }
+
+        else:
+            new_connections = room["connections"] + [connection_id]
+            # https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html
+            # update databank entry for that roomCode
+            db.update_item(
+                Key={"roomId": room_code},
+                UpdateExpression="SET connections = :val1",
+                ExpressionAttributeValues={":val1": new_connections},
+            )
+            message = {
+                "action": "joinRoom",
+                "success": True,
+                "roomCode": room_code,
+                "message": "Successfully joined room",
+            }
+
+        api.post_to_connection(
+            ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
+        )
+
+        return {"statusCode": 200}
+
+    except Exception as e:
+        print(f"Fehler beim Beitreten des Raums: {str(e)}")
+        try:
+            error_message = {
+                "action": "joinRoom",
+                "success": False,
+                "message": "Error joining room",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(error_message).encode("utf-8"),
+            )
+        except:
+            pass
+        return {"statusCode": 500}
+
+
+def handle_test(event, connection_id, api):
     print("Es wird getestet!")
 
-    message = {
-            "action": "test",
-            "data": "Testnachricht"
-    }
+    message = {"action": "test", "data": "Testnachricht"}
     try:
-            api.post_to_connection(
-                    ConnectionId=connection_id,
-                    Data=json.dumps(message).encode("utf-8")
-                )
-            print("Nachricht erfolgreich gesendet")
-            return {"statusCode": 200}
-        
+        api.post_to_connection(
+            ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
+        )
+        print("Nachricht erfolgreich gesendet")
+        return {"statusCode": 200}
+
     except Exception as e:
-            print(f"Fehler beim Senden: {str(e)}")
-            return {"statusCode": 500}
+        print(f"Fehler beim Senden: {str(e)}")
+        return {"statusCode": 500}
