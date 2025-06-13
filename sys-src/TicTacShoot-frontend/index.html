@@ -9,11 +9,17 @@
 </head>
     <body>
         <h1>TicTacShoot</h1>
+        <p id="roomcode" style="display: none;"></p>
         <p id="status">Verbinde...</p>
 
-        <input type="text" id="roomCodeInput" placeholder="rOOMCODE" />
+        <input type="text" id="roomCodeInput" placeholder="ROOMCODE" />
         <input type="button" class="btn" value="RAUM BEITRETEN" onclick="joinRoom()">
         <input type="button" class="btn" value="RAUM ERSTELLEN" onclick="createRoom()">
+        
+        <div class="testField" id="testDiv" value = "Ich bin ein test button" style="display: none;">
+            <input type="button" id="testButton" value="" onclick="gameTest()">
+        </div>
+
         <script language="JavaScript" src="index.js" type="text/javascript"></script>
      
     </body>
