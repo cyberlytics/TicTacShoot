@@ -34,6 +34,9 @@ def handler(event, context):
     if route_key == "joinRoom":
         return handle_join_room(event, connection_id, api)
 
+    if route_key == "leaveRoom":
+        return handle_leave_room(event, connection_id, api)
+
     if route_key == "gameTest":
         return handle_game_test(event, connection_id, api)
 
@@ -166,6 +169,81 @@ def handle_join_room(event, connection_id, api):
                 "action": "joinRoom",
                 "success": False,
                 "message": "Error joining room",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(error_message).encode("utf-8"),
+            )
+        except:
+            pass
+        return {"statusCode": 500}
+
+def handle_leave_room(event, connection_id, api):
+    try:
+        body = json.loads(event.get("body", "{}"))
+        room_code = body.get("roomCode")
+        response = db.get_item(Key={"roomId": room_code})
+        room = response.get("Item")
+
+        new_connections = room["connections"]
+        new_connections.remove(connection_id)
+        
+        # if room is empty, delete it from database
+        if not new_connections:
+            db.delete_item(Key={"roomId": room_code})
+            message = {
+                "action": "leaveRoom",
+                "success": True,
+                "message": "Du hast den Raum verlassen. Keine Spieler mehr im Raum, Raum wurde gelöscht!",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(message).encode("utf-8"),
+            )
+        else:
+            # update room in db with remaining connections
+            db.update_item(
+                Key={"roomId": room_code},
+                UpdateExpression="SET connections = :val1",
+                ExpressionAttributeValues={":val1": new_connections},
+            )
+            
+            # notify the leaving user
+            leave_message = {
+                "action": "leaveRoom",
+                "success": True,
+                "message": "Du hast den Raum verlassen.",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(leave_message).encode("utf-8"),
+            )
+            
+            # notify remaining users
+            player_left_message = {
+                "action": "playerLeft",
+                "message": f"Ein Spieler({connection_id}) hat den Raum {room_code} verlassen.",
+                "roomCode": room_code,
+            }
+            
+            for connections in new_connections:
+                try:
+                    api.post_to_connection(
+                        ConnectionId=connections,
+                        Data=json.dumps(player_left_message).encode("utf-8"),
+                    )
+                except:
+                    pass
+
+        return {"statusCode": 200}
+
+    except Exception as e:
+        print(f"Fehler beim Verlassen des Raums: {str(e)}")
+        try:
+            error_message = {
+                "action": "leaveRoom",
+                "success": False,
+                "message": "Fehler beim Verlassen des Raums",
             }
             api.post_to_connection(
                 ConnectionId=connection_id,

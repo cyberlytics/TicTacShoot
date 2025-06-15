@@ -29,8 +29,24 @@ function joinRoom() {
     socket.send(JSON.stringify({ action: "joinRoom", roomCode: input }));
 }
 
+function leaveRoom() {
+    if (room_code) {
+        socket.send(JSON.stringify({ action: "leaveRoom", roomCode: room_code }));
+    }
+}
+
 function gameTest(){
     socket.send(JSON.stringify({ action: "gameTest", roomCode: room_code }));
+}
+
+function showInRoomUI() {
+    document.getElementById("testDiv").style.display = "block";
+    document.getElementById("leaveRoomBtn").style.display = "inline-block";
+}
+
+function hideInRoomUI() {
+    document.getElementById("testDiv").style.display = "none";
+    document.getElementById("leaveRoomBtn").style.display = "none";
 }
 
 socket.onmessage = (event) => {
@@ -55,13 +71,25 @@ socket.onmessage = (event) => {
         if (message.success) {
             room_code = message.roomCode;
             statusText.textContent = "Spiel des Raums: " + message.roomCode + " kann starten!";
-            // show hidden div when joining room
-            document.getElementById("testDiv").style.display = "block";
+            showInRoomUI();
 
         } else {
             // server error message
             statusText.textContent = message.message;
         }
+    }
+
+        if (message.action === "leaveRoom") {
+        if (message.success) {
+            statusText.textContent = message.message;
+            hideInRoomUI();
+        } else {
+            statusText.textContent = message.message;
+        }
+    }
+
+    if (message.action === "playerLeft") {
+        statusText.textContent = message.message;
     }
 
     if (message.action === "gameTest"){
