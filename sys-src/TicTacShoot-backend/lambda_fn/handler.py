@@ -7,7 +7,7 @@ from datetime import datetime
 
 # Lambda-Funktion für WebSocket-Verbindungen
 
-API_URL = "sjmclfxhof.execute-api.eu-central-1.amazonaws.com/prod/"
+API_URL = "kjqyt76qp3.execute-api.eu-central-1.amazonaws.com/prod/"
 dynamodb = boto3.resource("dynamodb", region_name="eu-central-1")
 db = dynamodb.Table(os.environ.get("database"))
 
@@ -39,6 +39,9 @@ def handler(event, context):
 
     if route_key == "gameTest":
         return handle_game_test(event, connection_id, api)
+
+    if route_key == "listRooms":
+        return handle_list_rooms(event, connection_id, api)
 
     return {"statusCode": 400, "body": "Unknown route"}
 
@@ -244,6 +247,49 @@ def handle_leave_room(event, connection_id, api):
                 "action": "leaveRoom",
                 "success": False,
                 "message": "Fehler beim Verlassen des Raums",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(error_message).encode("utf-8"),
+            )
+        except:
+            pass
+        return {"statusCode": 500}
+
+
+def handle_list_rooms(event, connection_id, api):
+    try:
+        response = db.scan()
+        rooms = response.get("Items", [])
+        
+        open_rooms = []
+        for room in rooms:
+            if len(room.get("connections", [])) < 2:
+                open_rooms.append({
+                    "roomId": room["roomId"],
+                    "timeCreated": room["timeCreated"],
+                    "playerCount": len(room.get("connections", []))
+                })
+        
+        message = {
+            "action": "listRooms",
+            "rooms": open_rooms
+        }
+        
+        api.post_to_connection(
+            ConnectionId=connection_id,
+            Data=json.dumps(message).encode("utf-8")
+        )
+        
+        return {"statusCode": 200}
+        
+    except Exception as e:
+        print(f"Fehler beim Auflisten der Räume: {str(e)}")
+        try:
+            error_message = {
+                "action": "listRooms",
+                "success": False,
+                "message": "Fehler beim Laden der Raumliste",
             }
             api.post_to_connection(
                 ConnectionId=connection_id,

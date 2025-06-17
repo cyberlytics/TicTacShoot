@@ -1,9 +1,10 @@
 const statusText = document.getElementById("status")
-const socket = new WebSocket("wss://sjmclfxhof.execute-api.eu-central-1.amazonaws.com/prod/")
+const socket = new WebSocket("wss://kjqyt76qp3.execute-api.eu-central-1.amazonaws.com/prod/")
 let room_code = "";
 
 socket.onopen = () => {
     statusText.textContent = "Erfolgreich mit dem Websocket verbunden";
+    refreshRoomList()
 };
 
 socket.onerror = () => {
@@ -29,6 +30,10 @@ function joinRoom() {
     socket.send(JSON.stringify({ action: "joinRoom", roomCode: input }));
 }
 
+function joinRoomById(roomId) {
+    socket.send(JSON.stringify({ action: "joinRoom", roomCode: roomId }));
+}
+
 function leaveRoom() {
     if (room_code) {
         socket.send(JSON.stringify({ action: "leaveRoom", roomCode: room_code }));
@@ -40,13 +45,53 @@ function gameTest(){
 }
 
 function showInRoomUI() {
+    document.getElementById("roomCodeInput").style.display = "none";
+    document.getElementById("joinRoomBtn").style.display = "none";
+    document.getElementById("createRoomBtn").style.display = "none";
     document.getElementById("testDiv").style.display = "block";
     document.getElementById("leaveRoomBtn").style.display = "inline-block";
+    document.getElementById("roomListContainer").style.display = "none"; 
 }
 
-function hideInRoomUI() {
+function showHomepageUI() {
     document.getElementById("testDiv").style.display = "none";
     document.getElementById("leaveRoomBtn").style.display = "none";
+    document.getElementById("roomCodeInput").style.display = "inline-block";
+    document.getElementById("joinRoomBtn").style.display = "inline-block";
+    document.getElementById("createRoomBtn").style.display = "inline-block";
+    document.getElementById("roomListContainer").style.display = "block"; 
+}
+
+function refreshRoomList() {
+    socket.send(JSON.stringify({ action: "listRooms" }));
+}
+
+function displayRoomList(rooms) {
+    const roomListElement = document.getElementById("roomList");
+    
+    if (rooms.length === 0) {
+        roomListElement.innerHTML = "<p>Keine offenen Räume verfügbar.</p>";
+        return;
+    }
+    
+    let roomListHTML = "";
+    rooms.forEach(room => {
+        roomListHTML += `
+            <div>
+                <div>
+                    <div>Raum: ${room.roomId}</div>
+                    <div>
+                        Spieler: ${room.playerCount}/2 | Erstellt: ${room.timeCreated}
+                    </div>
+                </div>
+                <button onclick="joinRoomById('${room.roomId}')">
+                    Beitreten
+                </button>
+            </div>
+        `;
+    });
+    
+    roomListElement.innerHTML = roomListHTML;
 }
 
 socket.onmessage = (event) => {
@@ -58,7 +103,8 @@ socket.onmessage = (event) => {
     }
 
     if (message.action === "createRoom") {
-        statusText.textContent = "Raum erstellt! Dein Raumcode: " + message.roomCode;
+        statusText.textContent = "Raum erstellt! Warte auf einen weiteren Spieler...  Dein Raumcode: " + message.roomCode;
+        showInRoomUI();
     }
 
     if (message.action === "errorCreatingRoom") {
@@ -82,7 +128,7 @@ socket.onmessage = (event) => {
         if (message.action === "leaveRoom") {
         if (message.success) {
             statusText.textContent = message.message;
-            hideInRoomUI();
+            showHomepageUI();
         } else {
             statusText.textContent = message.message;
         }
@@ -101,4 +147,13 @@ socket.onmessage = (event) => {
             button.value = "X";
         }
     }
+
+    if (message.action === "listRooms") {
+        if (message.rooms) {
+            displayRoomList(message.rooms);
+        } else {
+            document.getElementById("roomList").innerHTML = "<p>Keine offenen Räume gefunden!.</p>";
+        }
+    }
+    
 };
