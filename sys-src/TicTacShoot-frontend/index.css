@@ -4,3 +4,34 @@ body {
     button { 
         padding: 5px 10px; font-size: 16px; margin: 0 5px; 
     }
+
+     #gameField{
+        display: none;
+        margin-bottom: 50px;
+    }
+    #gameStatus{
+        font-size: 30px;
+        font-weight: bold;
+    }
+    #board{
+        display: grid;
+        grid-template-columns: repeat(3, 100px);
+        grid-template-rows: repeat(3, 100px);
+        gap: 10px;
+        justify-content: center;
+    }
+
+    .gameButton{
+        width: 100%;
+        height: 100%;
+        border: 2px solid black;
+        font-size: 24px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 0;
+    }
+    
+   

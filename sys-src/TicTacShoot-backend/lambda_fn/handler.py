@@ -43,6 +43,9 @@ def handler(event, context):
     if route_key == "listRooms":
         return handle_list_rooms(event, connection_id, api)
 
+    if route_key == "makeMove":
+        return handle_make_move(event, connection_id, api)
+
     return {"statusCode": 400, "body": "Unknown route"}
 
 
@@ -63,7 +66,11 @@ def handle_create_room(event, connection_id, api):
             }
         )
 
-        message = {"action": "createRoom", "roomCode": room_code}
+        message = {
+            "action": "createRoom",
+            "roomCode": room_code,
+            "connection_id": connection_id,
+        }
 
         api.post_to_connection(
             ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
@@ -147,6 +154,9 @@ def handle_join_room(event, connection_id, api):
                 "success": True,
                 "roomCode": room_code,
                 "message": "Successfully joined room",
+                "connection_id": connection_id,
+                "player_1": room["connections"],
+                "player_2": connection_id,
             }
 
         # if the user successfully joined a room --> notify all connections
@@ -181,6 +191,7 @@ def handle_join_room(event, connection_id, api):
             pass
         return {"statusCode": 500}
 
+
 def handle_leave_room(event, connection_id, api):
     try:
         body = json.loads(event.get("body", "{}"))
@@ -190,7 +201,7 @@ def handle_leave_room(event, connection_id, api):
 
         new_connections = room["connections"]
         new_connections.remove(connection_id)
-        
+
         # if room is empty, delete it from database
         if not new_connections:
             db.delete_item(Key={"roomId": room_code})
@@ -210,7 +221,7 @@ def handle_leave_room(event, connection_id, api):
                 UpdateExpression="SET connections = :val1",
                 ExpressionAttributeValues={":val1": new_connections},
             )
-            
+
             # notify the leaving user
             leave_message = {
                 "action": "leaveRoom",
@@ -221,14 +232,14 @@ def handle_leave_room(event, connection_id, api):
                 ConnectionId=connection_id,
                 Data=json.dumps(leave_message).encode("utf-8"),
             )
-            
+
             # notify remaining users
             player_left_message = {
                 "action": "playerLeft",
                 "message": f"Ein Spieler({connection_id}) hat den Raum {room_code} verlassen.",
                 "roomCode": room_code,
             }
-            
+
             for connections in new_connections:
                 try:
                     api.post_to_connection(
@@ -261,28 +272,26 @@ def handle_list_rooms(event, connection_id, api):
     try:
         response = db.scan()
         rooms = response.get("Items", [])
-        
+
         open_rooms = []
         for room in rooms:
             if len(room.get("connections", [])) < 2:
-                open_rooms.append({
-                    "roomId": room["roomId"],
-                    "timeCreated": room["timeCreated"],
-                    "playerCount": len(room.get("connections", []))
-                })
-        
-        message = {
-            "action": "listRooms",
-            "rooms": open_rooms
-        }
-        
+                open_rooms.append(
+                    {
+                        "roomId": room["roomId"],
+                        "timeCreated": room["timeCreated"],
+                        "playerCount": len(room.get("connections", [])),
+                    }
+                )
+
+        message = {"action": "listRooms", "rooms": open_rooms}
+
         api.post_to_connection(
-            ConnectionId=connection_id,
-            Data=json.dumps(message).encode("utf-8")
+            ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
         )
-        
+
         return {"statusCode": 200}
-        
+
     except Exception as e:
         print(f"Fehler beim Auflisten der Räume: {str(e)}")
         try:
@@ -336,7 +345,7 @@ def handle_game_test(event, connection_id, api):
             )
 
         return {"statusCode": 200}
-    
+
     except Exception as e:
 
         print(f"Fehler beim test button des Raums: {str(e)}")
@@ -352,4 +361,53 @@ def handle_game_test(event, connection_id, api):
             )
         except:
             pass
+        return {"statusCode": 500}
+
+
+def handle_make_move(event, connection_id, api):
+
+    try:
+
+        body = json.loads(event.get("body", "{}"))
+        room_code = body.get("roomCode")
+        button_id = body.get("buttonId")
+
+        response = db.get_item(Key={"roomId": room_code})
+        room = response.get("Item")
+
+        message = {
+            "action": "makeMove",
+            "success": True,
+            "message": "button was pressed",
+            "room_code": room_code,
+            "button_id": button_id,
+            "connection_id": connection_id,
+        }
+
+        for connection in room["connections"]:
+            api.post_to_connection(
+                ConnectionId=connection, Data=json.dumps(message).encode("utf-8")
+            )
+
+        return {"statusCode": 200}
+
+    except Exception as e:
+
+        print(f"Fehler beim test button des Raums: {str(e)}")
+        try:
+            error_message = {
+                "action": "makeMove",
+                "success": False,
+                "message": "Error pressing button",
+                "room_code": room_code,
+                "button_id": button_id,
+            }
+
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(error_message).encode("utf-8"),
+            )
+        except Exception as ex:
+            print(str(ex))
+
         return {"statusCode": 500}
