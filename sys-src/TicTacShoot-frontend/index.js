@@ -2,7 +2,7 @@ const statusText = document.getElementById("status");
 const socket = new WebSocket(
   "wss://kjqyt76qp3.execute-api.eu-central-1.amazonaws.com/prod/"
 );
-const winning_moves = [
+const winningMoves = [
   [1, 2, 3],
   [4, 5, 6],
   [7, 8, 9],
@@ -13,11 +13,11 @@ const winning_moves = [
   [3, 5, 7],
 ];
 
-let room_code = "";
-let player_1 = ""; // X
-let player_2 = ""; // O
-let current_player = player_1;
-let my_turn = false;
+let roomCode = "";
+let player1 = ""; // X
+let player2 = ""; // O
+let currentPlayer = player1;
+let myTurn = false;
 
 socket.onopen = () => {
   statusText.textContent = "Erfolgreich mit dem Websocket verbunden";
@@ -33,7 +33,7 @@ function test() {
 }
 
 function createRoom() {
-  socket.send(JSON.stringify({ action: "createRoom" }));
+  socket.send(JSON.stringify({ action: "create_room" }));
 }
 
 function joinRoom() {
@@ -47,34 +47,28 @@ function joinRoom() {
     return;
   }
 
-  socket.send(JSON.stringify({ action: "joinRoom", roomCode: input }));
+  socket.send(JSON.stringify({ action: "join_room", room_code: input }));
 }
 
 function joinRoomById(roomId) {
-  socket.send(JSON.stringify({ action: "joinRoom", roomCode: roomId }));
+  socket.send(JSON.stringify({ action: "join_room", room_code: roomId }));
 }
 
 function leaveRoom() {
-  if (room_code) {
-    socket.send(JSON.stringify({ action: "leaveRoom", roomCode: room_code }));
+  if (roomCode) {
+    socket.send(JSON.stringify({ action: "leave_room", room_code: roomCode }));
   }
-}
-
-function gameTest() {
-  socket.send(JSON.stringify({ action: "gameTest", roomCode: room_code }));
 }
 
 function showInRoomUI() {
   document.getElementById("roomCodeInput").style.display = "none";
   document.getElementById("joinRoomBtn").style.display = "none";
   document.getElementById("createRoomBtn").style.display = "none";
-  document.getElementById("testDiv").style.display = "block";
   document.getElementById("leaveRoomBtn").style.display = "inline-block";
   document.getElementById("roomListContainer").style.display = "none";
 }
 
 function showHomepageUI() {
-  document.getElementById("testDiv").style.display = "none";
   document.getElementById("leaveRoomBtn").style.display = "none";
   document.getElementById("roomCodeInput").style.display = "inline-block";
   document.getElementById("joinRoomBtn").style.display = "inline-block";
@@ -84,7 +78,7 @@ function showHomepageUI() {
 }
 
 function refreshRoomList() {
-  socket.send(JSON.stringify({ action: "listRooms" }));
+  socket.send(JSON.stringify({ action: "list_rooms" }));
 }
 
 function displayRoomList(rooms) {
@@ -100,12 +94,12 @@ function displayRoomList(rooms) {
     roomListHTML += `
             <div>
                 <div>
-                    <div>Raum: ${room.roomId}</div>
+                    <div>Raum: ${room.room_id}</div>
                     <div>
-                        Spieler: ${room.playerCount}/2 | Erstellt: ${room.timeCreated}
+                        Spieler: ${room.player_count}/2 | Erstellt: ${room.time_created}
                     </div>
                 </div>
-                <button onclick="joinRoomById('${room.roomId}')">
+                <button onclick="joinRoomById('${room.room_id}')">
                     Beitreten
                 </button>
             </div>
@@ -118,39 +112,39 @@ function displayRoomList(rooms) {
 function makeMove(buttonId) {
   socket.send(
     JSON.stringify({
-      action: "makeMove",
-      roomCode: room_code,
-      buttonId: buttonId,
+      action: "make_move",
+      room_code: roomCode,
+      button_id: buttonId,
     })
   );
 }
 
-function check_win() {
+function checkWin() {
   gameStatus = document.getElementById("gameStatus");
-  for (const [pos_1, pos_2, pos_3] of winning_moves) {
-    btn_value_1 = document.getElementById(`gameButton_${pos_1}`).value;
-    btn_value_2 = document.getElementById(`gameButton_${pos_2}`).value;
-    btn_value_3 = document.getElementById(`gameButton_${pos_3}`).value;
+  for (const [pos_1, pos_2, pos_3] of winningMoves) {
+    btnValue1 = document.getElementById(`gameButton${pos_1}`).textContent;
+    btnValue2 = document.getElementById(`gameButton${pos_2}`).textContent;
+    btnValue3 = document.getElementById(`gameButton${pos_3}`).textContent;
 
-    if (btn_value_1 == "") {
+    if (btnValue1 == "") {
       continue;
     }
 
-    if (btn_value_1 === btn_value_2 && btn_value_2 === btn_value_3) {
-      console.log(btn_value_1, "won the game!");
-      gameStatus.textContent = `${btn_value_1} won the game!`;
+    if (btnValue1 === btnValue2 && btnValue2 === btnValue3) {
+      console.log(btnValue1, "won the game!");
+      gameStatus.textContent = `${btnValue1} won the game!`;
       document.getElementById("currentPlayerDisplay").style.display = "none";
     }
   }
 }
 
-function update_current_player_display() {
-  current_player_display = document.getElementById("currentPlayerDisplay");
+function updateCurrentPlayerDisplay() {
+  currentPlayerDisplay = document.getElementById("currentPlayerDisplay");
 
-  if (current_player === player_1) {
-    current_player_display.textContent = "Blau ist dran!";
+  if (currentPlayer === player1) {
+    currentPlayerDisplay.textContent = "Blau ist dran!";
   } else {
-    current_player_display.textContent = "Rot ist dran!";
+    currentPlayerDisplay.textContent = "Rot ist dran!";
   }
 }
 
@@ -162,47 +156,47 @@ socket.onmessage = (event) => {
     statusText.textContent = "Gegner beigetreten! Spiel startet...";
   }
 
-  if (message.action === "createRoom") {
+  if (message.action === "create_room") {
     statusText.textContent =
       "Raum erstellt! Warte auf einen weiteren Spieler...  Dein Raumcode: " +
-      message.roomCode;
+      message.room_code;
 
-    player_1 = message.connection_id;
-    my_turn = true;
+    player1 = message.connection_id;
+    myTurn = true;
 
     showInRoomUI();
   }
 
-  if (message.action === "errorCreatingRoom") {
+  if (message.action === "error_creating_room") {
     statusText.textContent = message.message;
   }
-  if (message.action === "joinRoom") {
+  if (message.action === "join_room") {
     // update statusText that the game is ready if a user joined
     if (message.success) {
       // set players by connectionids
-      player_1 = message.player_1;
-      player_2 = message.player_2;
-      current_player = player_1;
-      my_turn = false;
+      player1 = message.player_1;
+      player2 = message.player_2;
+      currentPlayer = player1;
+      myTurn = false;
 
       // update room ui
-      room_code = message.roomCode;
+      roomCode = message.room_code;
       statusText.textContent =
-        "Spiel des Raums: " + message.roomCode + " kann starten!";
+        "Spiel des Raums: " + message.room_code + " kann starten!";
       document.getElementById("gameField").style.display = "block";
       showInRoomUI();
-      update_current_player_display();
+      updateCurrentPlayerDisplay();
 
-      console.log("Current Player: " + current_player);
-      console.log("Player 1: " + player_1);
-      console.log("Player 2: " + player_2);
+      console.log("Current Player: " + currentPlayer);
+      console.log("Player 1: " + player1);
+      console.log("Player 2: " + player2);
     } else {
       // server error message
       statusText.textContent = message.message;
     }
   }
 
-  if (message.action === "leaveRoom") {
+  if (message.action === "leave_room") {
     if (message.success) {
       statusText.textContent = message.message;
       showHomepageUI();
@@ -211,11 +205,11 @@ socket.onmessage = (event) => {
     }
   }
 
-  if (message.action === "playerLeft") {
+  if (message.action === "player_left") {
     statusText.textContent = message.message;
   }
 
-  if (message.action === "gameTest") {
+  if (message.action === "game_test") {
     button = document.getElementById("testButton");
 
     if (button.value === "X" || button.value === "") button.value = "O";
@@ -224,7 +218,7 @@ socket.onmessage = (event) => {
     }
   }
 
-  if (message.action === "listRooms") {
+  if (message.action === "list_rooms") {
     if (message.rooms) {
       displayRoomList(message.rooms);
     } else {
@@ -233,38 +227,38 @@ socket.onmessage = (event) => {
     }
   }
 
-  if (message.action === "makeMove") {
+  if (message.action === "make_move") {
     if (!message.success) {
       return;
     }
 
     // check if its the players turn
-    if (current_player != message.connection_id) {
+    if (currentPlayer != message.connection_id) {
       return;
     }
 
     // check if the cell is free
     button = document.getElementById(message.button_id);
-    if (button.value != "") {
+    if (button.textContent != "") {
       return;
     }
 
     //console.log("ButtonId: "+message.button_id);
     //console.log("Current Player: "+current_player);
 
-    if (current_player == player_1) {
-      button.value = "X";
+    if (currentPlayer == player1) {
+      button.textContent = "X";
       button.style.backgroundColor = "blue";
-      current_player = player_2;
+      currentPlayer = player2;
     } else {
-      button.value = "O";
+      button.textContent = "O";
       button.style.backgroundColor = "red";
-      current_player = player_1;
+      currentPlayer = player1;
     }
-    console.log(my_turn);
+    console.log(myTurn);
 
-    update_current_player_display();
+    updateCurrentPlayerDisplay();
 
-    check_win();
+    checkWin();
   }
 };

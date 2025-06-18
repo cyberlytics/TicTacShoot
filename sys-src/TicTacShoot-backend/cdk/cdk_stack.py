@@ -43,7 +43,7 @@ class TicTacShootStack(Stack):
             self,
             "TicTacShootTable",
             partition_key=dynamodb.Attribute(
-                name="roomId", type=dynamodb.AttributeType.STRING
+                name="room_id", type=dynamodb.AttributeType.STRING
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
         )
@@ -85,12 +85,11 @@ class TicTacShootStack(Stack):
         routes = [
             "$connect",
             "test",
-            "createRoom",
-            "joinRoom",
-            "leaveRoom",
-            "gameTest",
-            "listRooms",
-            "makeMove",
+            "create_room",
+            "join_room",
+            "leave_room",
+            "list_rooms",
+            "make_move",
         ]
         for route in routes:
             route_element = apigwv2.CfnRoute(
