@@ -17,10 +17,7 @@ def handler(event, context):
     api = boto3.client("apigatewaymanagementapi", endpoint_url=f"https://{API_URL}")
     route_key = event.get("requestContext", {}).get("routeKey")
     connection_id = event.get("requestContext", {}).get("connectionId")
-
-    # if connection_id not in connections:
-    #     connections.append(connection_id)
-
+    
     if route_key == "$connect":
         print("Neue Verbindung hergestellt.")
         return {"statusCode": 200}
@@ -33,6 +30,9 @@ def handler(event, context):
 
     if route_key == "joinRoom":
         return handle_join_room(event, connection_id, api)
+    
+    if route_key == "rejoinRoom":
+        return handle_rejoin_room(event, connection_id, api)
 
     if route_key == "leaveRoom":
         return handle_leave_room(event, connection_id, api)
@@ -180,6 +180,92 @@ def handle_join_room(event, connection_id, api):
         except:
             pass
         return {"statusCode": 500}
+
+
+def handle_rejoin_room(event, connection_id, api):
+    try:
+        body = json.loads(event.get("body", "{}"))
+        room_code = body.get("roomCode")
+        response = db.get_item(Key={"roomId": room_code})
+        room = response.get("Item")
+
+        # if room doesnt exist anymore
+        if not room:
+            message = {
+                "action": "rejoinRoom",
+                "success": False,
+                "message": "Room no longer exists",
+            }
+            api.post_to_connection(ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8"))
+            return {"statusCode": 200}
+
+        # check for dead connection ids by pinging them
+        active_connections = []
+        for conn in room["connections"]:
+            try:
+                api.post_to_connection(ConnectionId=conn, Data=json.dumps({"action": "ping"}).encode("utf-8"))
+                active_connections.append(conn)
+            except:
+                pass
+
+        # add the new connection
+        if len(active_connections) < 2:
+            active_connections.append(connection_id)
+            
+            db.update_item(
+                Key={"roomId": room_code},
+                UpdateExpression="SET connections = :val1",
+                ExpressionAttributeValues={":val1": active_connections},
+            )
+
+            # message for the rejoining user
+            message = {
+                "action": "rejoinRoom",
+                "success": True,
+                "roomCode": room_code,
+                "message": "Successfully rejoined room",
+            }
+            
+            api.post_to_connection(ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8"))
+
+            # message for other connections in room
+            message = {
+                "action": "rejoinRoom",
+                "success": True,
+                "roomCode": room_code,
+                "message": f"Player({connection_id}) successfully rejoined room",
+            }
+            
+            for connection in active_connections:
+                if connection != connection_id: 
+                    try:
+                        api.post_to_connection(ConnectionId=connection, Data=json.dumps(message).encode("utf-8"))
+                    except:
+                        pass
+        else:
+            
+            message = {
+                "action": "rejoinRoom",
+                "success": False,
+                "message": "Room is full",
+            }
+            api.post_to_connection(ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8"))
+
+        return {"statusCode": 200}
+
+    except Exception as e:
+        print(f"Fehler beim Wiederbeitreten des Raums: {str(e)}")
+        try:
+            error_message = {
+                "action": "rejoinRoom",
+                "success": False,
+                "message": "Error rejoining room",
+            }
+            api.post_to_connection(ConnectionId=connection_id,Data=json.dumps(error_message).encode("utf-8"))
+        except:
+            pass
+        return {"statusCode": 500}
+
 
 def handle_leave_room(event, connection_id, api):
     try:

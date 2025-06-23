@@ -4,7 +4,15 @@ let room_code = "";
 
 socket.onopen = () => {
     statusText.textContent = "Erfolgreich mit dem Websocket verbunden";
-    refreshRoomList()
+    const savedRoomCode = localStorage.getItem('currentRoomCode');
+    if (savedRoomCode) {
+        room_code = savedRoomCode;
+        socket.send(JSON.stringify({ action: "rejoinRoom", roomCode: savedRoomCode }));
+        showInRoomUI();
+        statusText.textContent = "Trete Raum " + savedRoomCode + " wieder bei...";
+    } else {
+        refreshRoomList();
+    }
 };
 
 socket.onerror = () => {
@@ -37,6 +45,8 @@ function joinRoomById(roomId) {
 function leaveRoom() {
     if (room_code) {
         socket.send(JSON.stringify({ action: "leaveRoom", roomCode: room_code }));
+        localStorage.removeItem('currentRoomCode');
+        room_code = ""
     }
 }
 
@@ -103,7 +113,9 @@ socket.onmessage = (event) => {
     }
 
     if (message.action === "createRoom") {
-        statusText.textContent = "Raum erstellt! Warte auf einen weiteren Spieler...  Dein Raumcode: " + message.roomCode;
+        room_code = message.roomCode;
+        statusText.textContent = "Raum erstellt! Warte auf einen weiteren Spieler...  Dein Raumcode: " + room_code;
+        localStorage.setItem('currentRoomCode', room_code);
         showInRoomUI();
     }
 
@@ -111,24 +123,34 @@ socket.onmessage = (event) => {
         statusText.textContent = message.message;
 
     }
-    if (message.action === "joinRoom") {
 
-        // update statusText that the game is ready if a user joined
+
+    if (message.action === "joinRoom" || message.action === "rejoinRoom") {
         if (message.success) {
             room_code = message.roomCode;
+            localStorage.setItem('currentRoomCode', room_code);
             statusText.textContent = "Spiel des Raums: " + message.roomCode + " kann starten!";
             showInRoomUI();
 
         } else {
-            // server error message
+
             statusText.textContent = message.message;
+            if (message.action === "rejoinRoom") {
+                localStorage.removeItem('currentRoomCode');
+                room_code = "";
+                showHomepageUI();
+                refreshRoomList();
+            }
         }
     }
 
-        if (message.action === "leaveRoom") {
+    if (message.action === "leaveRoom") {
         if (message.success) {
             statusText.textContent = message.message;
+            localStorage.removeItem('currentRoomCode');
+            room_code = "";
             showHomepageUI();
+            refreshRoomList();
         } else {
             statusText.textContent = message.message;
         }

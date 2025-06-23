@@ -75,7 +75,7 @@ class TicTacShootStack(Stack):
 
         deployment = apigwv2.CfnDeployment(self, "WebSocketDeployment", api_id=ws_api.ref)
 
-        for route in ["$connect","test","createRoom","joinRoom","leaveRoom" ,"gameTest","listRooms"]:
+        for route in ["$connect","test","createRoom","joinRoom","leaveRoom" ,"gameTest","listRooms", "rejoinRoom"]:
             route_element = apigwv2.CfnRoute(
                 self, f"{route}Route",
                 api_id=ws_api.ref,
