@@ -1,18 +1,9 @@
 const statusText = document.getElementById("status");
-const socket = new WebSocket(
-  "wss://kjqyt76qp3.execute-api.eu-central-1.amazonaws.com/prod/"
-);
-const winningMoves = [
-  [1, 2, 3],
-  [4, 5, 6],
-  [7, 8, 9],
-  [1, 4, 7],
-  [2, 5, 8],
-  [3, 6, 9],
-  [1, 5, 9],
-  [3, 5, 7],
-];
+const socket = new WebSocket("wss://kjqyt76qp3.execute-api.eu-central-1.amazonaws.com/prod/");
 
+let board = [];
+let numCols = 4;
+let numRows = 4;
 let roomCode = "";
 let player1 = ""; // X
 let player2 = ""; // O
@@ -24,9 +15,7 @@ socket.onopen = () => {
   const savedRoomCode = localStorage.getItem("currentRoomCode");
   if (savedRoomCode) {
     roomCode = savedRoomCode;
-    socket.send(
-      JSON.stringify({ action: "rejoin_room", room_code: savedRoomCode })
-    );
+    socket.send(JSON.stringify({ action: "rejoin_room", room_code: savedRoomCode }));
     showInRoomUI();
     statusText.textContent = "Trete Raum " + savedRoomCode + " wieder bei...";
   } else {
@@ -47,10 +36,7 @@ function createRoom() {
 }
 
 function joinRoom() {
-  const input = document
-    .getElementById("roomCodeInput")
-    .value.trim()
-    .toUpperCase();
+  const input = document.getElementById("roomCodeInput").value.trim().toUpperCase();
 
   if (input.length < 3) {
     statusText.textContent = "Bitte gültigen Raumcode eingeben.";
@@ -133,41 +119,65 @@ function makeMove(buttonId) {
     })
   );
 }
-
+function checkDraw() {
+  for (let c = 0; c < numCols; c++) {
+    for (let r = 0; r < numRows; r++) {
+      if (board[r][c].textContent === "") {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 function checkWin() {
-  gameStatus = document.getElementById("gameStatus");
+  for (let c = 0; c < numCols; c++) {
+    for (let r = 0; r < numRows; r++) {
+      if (board[r][c].textContent === "") {
+        console.log("Button value: ", board[r][c].textContent);
+        continue;
+      }
 
-  // check winning moves
-  for (const [pos_1, pos_2, pos_3] of winningMoves) {
-    btnValue1 = document.getElementById(`gameButton${pos_1}`).textContent;
-    btnValue2 = document.getElementById(`gameButton${pos_2}`).textContent;
-    btnValue3 = document.getElementById(`gameButton${pos_3}`).textContent;
+      // check horizontal lines
+      if (c >= 2) {
+        if (
+          board[r][c].textContent === board[r][c - 1].textContent &&
+          board[r][c].textContent === board[r][c - 2].textContent
+        ) {
+          return board[r][c].textContent;
+        }
+      }
 
-    if (btnValue1 == "") {
-      continue;
-    }
+      // check for vertical lines
+      if (r >= 2) {
+        if (
+          board[r][c].textContent === board[r - 1][c].textContent &&
+          board[r][c].textContent === board[r - 2][c].textContent
+        ) {
+          return board[r][c].textContent;
+        }
+      }
 
-    if (btnValue1 === btnValue2 && btnValue2 === btnValue3) {
-      console.log(btnValue1, "won the game!");
-      gameStatus.textContent = `${btnValue1} won the game!`;
-      document.getElementById("currentPlayerDisplay").style.display = "none";
+      // check for diagonal lines
+      if (c >= 2 && r >= 2) {
+        if (
+          board[r][c].textContent === board[r - 1][c - 1].textContent &&
+          board[r][c].textContent === board[r - 2][c - 2].textContent
+        ) {
+          return board[r][c].textContent;
+        }
+      }
+
+      if (c <= 2 && r >= 2) {
+        if (
+          board[r][c].textContent === board[r - 1][c + 1].textContent &&
+          board[r][c].textContent === board[r - 2][c + 2].textContent
+        ) {
+          return board[r][c].textContent;
+        }
+      }
     }
   }
-
-  // check if there is a free cell
-  let draw = true;
-  for (let i = 1; i <= 9; i++) {
-    btnValue = document.getElementById(`gameButton${i}`).textContent;
-
-    if (btnValue == "") {
-      draw = false;
-    }
-  }
-  if (draw) {
-    console.log("It's a draw!");
-    gameStatus.textContent = "It's a draw!";
-    document.getElementById("currentPlayerDisplay").style.display = "none";
-  }
+  return "";
 }
 
 function updateCurrentPlayerDisplay() {
@@ -180,6 +190,36 @@ function updateCurrentPlayerDisplay() {
   }
 }
 
+function initializeBoard(rows, cols, containerId) {
+  const container = document.getElementById(containerId);
+  // Clear existing content --> else possible to get 3x6 grid with 3x3 game board
+  container.innerHTML = "";
+
+  board = [];
+
+  for (let i = 0; i < rows; i++) {
+    const row = [];
+    const rowDiv = document.createElement("div");
+    rowDiv.style.display = "flex";
+
+    for (let j = 0; j < cols; j++) {
+      const button = document.createElement("button");
+      //button.textContent = "";
+      button.id = `button-${i}-${j}`;
+      button.className = "gameButton";
+      button.onclick = () => makeMove(button.id);
+      button.style.margin = "4px";
+
+      row.push(button);
+      rowDiv.appendChild(button);
+    }
+
+    board.push(row);
+    container.appendChild(rowDiv);
+  }
+  document.getElementById("gameField").style.display = "block";
+}
+
 socket.onmessage = (event) => {
   const message = JSON.parse(event.data);
   console.log("Empfangen:", message);
@@ -190,9 +230,7 @@ socket.onmessage = (event) => {
 
   if (message.action === "create_room") {
     roomCode = message.room_code;
-    statusText.textContent =
-      "Raum erstellt! Warte auf einen weiteren Spieler...  Dein Raumcode: " +
-      roomCode;
+    statusText.textContent = "Raum erstellt! Warte auf einen weiteren Spieler...  Dein Raumcode: " + roomCode;
     localStorage.setItem("currentRoomCode", roomCode);
 
     player1 = message.connection_id;
@@ -214,13 +252,13 @@ socket.onmessage = (event) => {
 
       // update room ui
       roomCode = message.room_code;
-      statusText.textContent =
-        "Spiel des Raums: " + message.room_code + " kann starten!";
-      document.getElementById("gameField").style.display = "block";
+      statusText.textContent = "Spiel des Raums: " + message.room_code + " kann starten!";
 
-      localStorage.setItem("currentRoomCode", roomCode);
+      initializeBoard(numRows, numCols, "board");
       showInRoomUI();
       updateCurrentPlayerDisplay();
+
+      localStorage.setItem("currentRoomCode", roomCode);
 
       console.log("Current Player: " + currentPlayer);
       console.log("Player 1: " + player1);
@@ -256,8 +294,7 @@ socket.onmessage = (event) => {
     if (message.rooms) {
       displayRoomList(message.rooms);
     } else {
-      document.getElementById("roomList").innerHTML =
-        "<p>Keine offenen Räume gefunden!.</p>";
+      document.getElementById("roomList").innerHTML = "<p>Keine offenen Räume gefunden!.</p>";
     }
   }
 
@@ -277,9 +314,7 @@ socket.onmessage = (event) => {
       return;
     }
 
-    //console.log("ButtonId: "+message.button_id);
-    //console.log("Current Player: "+current_player);
-
+    // place stone and change player
     if (currentPlayer == player1) {
       button.textContent = "X";
       button.style.backgroundColor = "blue";
@@ -289,10 +324,28 @@ socket.onmessage = (event) => {
       button.style.backgroundColor = "red";
       currentPlayer = player1;
     }
+
     console.log(myTurn);
 
     updateCurrentPlayerDisplay();
 
-    checkWin();
+    // check gamestate for a player win
+    let result = checkWin();
+    if (result != "") {
+      if (result === "X") result = "Blau";
+      else result = "Rot";
+
+      console.log(result, "hat gewonnen!");
+      document.getElementById("gameStatus").textContent = `${result} hat gewonnen!`;
+      document.getElementById("currentPlayerDisplay").style.display = "none";
+    }
+
+    // check gamestate for a draw
+    let isDraw = checkDraw();
+    if (isDraw) {
+      console.log("Es gibt ein Unentschieden!");
+      document.getElementById("gameStatus").textContent = "Es gibt ein Unentschieden!";
+      document.getElementById("currentPlayerDisplay").style.display = "none";
+    }
   }
 };
