@@ -41,7 +41,7 @@ class TicTacShootStack(Stack):
         # DynamoDB-Tabelle für die Spielräume
         database = dynamodb.Table(
             self,"TicTacShootTable",
-            partition_key=dynamodb.Attribute(name="roomId", type=dynamodb.AttributeType.STRING),
+            partition_key=dynamodb.Attribute(name="room_id", type=dynamodb.AttributeType.STRING),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
         )
         
@@ -75,7 +75,7 @@ class TicTacShootStack(Stack):
 
         deployment = apigwv2.CfnDeployment(self, "WebSocketDeployment", api_id=ws_api.ref)
 
-        for route in ["$connect","test","createRoom","joinRoom","leaveRoom" ,"gameTest","listRooms", "rejoinRoom"]:
+        for route in ["$connect","test","create_room","join_room","leave_room" ,"game_test","list_rooms", "rejoin_room"]:
             route_element = apigwv2.CfnRoute(
                 self, f"{route}Route",
                 api_id=ws_api.ref,

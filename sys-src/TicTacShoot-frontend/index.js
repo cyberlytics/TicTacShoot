@@ -1,13 +1,13 @@
 const statusText = document.getElementById("status")
 const socket = new WebSocket("wss://kjqyt76qp3.execute-api.eu-central-1.amazonaws.com/prod/")
-let room_code = "";
+let roomCode = "";
 
 socket.onopen = () => {
     statusText.textContent = "Erfolgreich mit dem Websocket verbunden";
     const savedRoomCode = localStorage.getItem('currentRoomCode');
     if (savedRoomCode) {
-        room_code = savedRoomCode;
-        socket.send(JSON.stringify({ action: "rejoinRoom", roomCode: savedRoomCode }));
+        roomCode = savedRoomCode;
+        socket.send(JSON.stringify({ action: "rejoin_room", room_code: savedRoomCode }));
         showInRoomUI();
         statusText.textContent = "Trete Raum " + savedRoomCode + " wieder bei...";
     } else {
@@ -24,7 +24,7 @@ function test() {
 }
 
 function createRoom() {
-    socket.send(JSON.stringify({ action: "createRoom" }));
+    socket.send(JSON.stringify({ action: "create_room" }));
 }
 
 function joinRoom() {
@@ -35,36 +35,31 @@ function joinRoom() {
         return;
     }
 
-    socket.send(JSON.stringify({ action: "joinRoom", roomCode: input }));
+    socket.send(JSON.stringify({ action: "join_room", room_code: input }));
 }
 
 function joinRoomById(roomId) {
-    socket.send(JSON.stringify({ action: "joinRoom", roomCode: roomId }));
+    socket.send(JSON.stringify({ action: "join_room", room_code: roomId }));
 }
 
 function leaveRoom() {
-    if (room_code) {
-        socket.send(JSON.stringify({ action: "leaveRoom", roomCode: room_code }));
+    if (roomCode) {
+        socket.send(JSON.stringify({ action: "leave_room", room_code: roomCode }));
         localStorage.removeItem('currentRoomCode');
-        room_code = ""
+        roomCode = ""
     }
 }
 
-function gameTest(){
-    socket.send(JSON.stringify({ action: "gameTest", roomCode: room_code }));
-}
 
 function showInRoomUI() {
     document.getElementById("roomCodeInput").style.display = "none";
     document.getElementById("joinRoomBtn").style.display = "none";
     document.getElementById("createRoomBtn").style.display = "none";
-    document.getElementById("testDiv").style.display = "block";
     document.getElementById("leaveRoomBtn").style.display = "inline-block";
     document.getElementById("roomListContainer").style.display = "none"; 
 }
 
 function showHomepageUI() {
-    document.getElementById("testDiv").style.display = "none";
     document.getElementById("leaveRoomBtn").style.display = "none";
     document.getElementById("roomCodeInput").style.display = "inline-block";
     document.getElementById("joinRoomBtn").style.display = "inline-block";
@@ -73,7 +68,7 @@ function showHomepageUI() {
 }
 
 function refreshRoomList() {
-    socket.send(JSON.stringify({ action: "listRooms" }));
+    socket.send(JSON.stringify({ action: "list_rooms" }));
 }
 
 function displayRoomList(rooms) {
@@ -89,12 +84,12 @@ function displayRoomList(rooms) {
         roomListHTML += `
             <div>
                 <div>
-                    <div>Raum: ${room.roomId}</div>
+                    <div>Raum: ${room.room_id}</div>
                     <div>
-                        Spieler: ${room.playerCount}/2 | Erstellt: ${room.timeCreated}
+                        Spieler: ${room.player_count}/2 | Erstellt: ${room.time_created}
                     </div>
                 </div>
-                <button onclick="joinRoomById('${room.roomId}')">
+                <button onclick="joinRoomById('${room.room_id}')">
                     Beitreten
                 </button>
             </div>
@@ -112,43 +107,42 @@ socket.onmessage = (event) => {
         statusText.textContent = "Gegner beigetreten! Spiel startet...";
     }
 
-    if (message.action === "createRoom") {
-        room_code = message.roomCode;
-        statusText.textContent = "Raum erstellt! Warte auf einen weiteren Spieler...  Dein Raumcode: " + room_code;
-        localStorage.setItem('currentRoomCode', room_code);
+    if (message.action === "create_room") {
+        roomCode = message.room_code;
+        statusText.textContent = "Raum erstellt! Warte auf einen weiteren Spieler...  Dein Raumcode: " + roomCode;
+        localStorage.setItem('currentRoomCode', roomCode);
         showInRoomUI();
     }
 
-    if (message.action === "errorCreatingRoom") {
+    if (message.action === "error_creating_room") {
         statusText.textContent = message.message;
-
     }
 
 
-    if (message.action === "joinRoom" || message.action === "rejoinRoom") {
+    if (message.action === "join_room" || message.action === "rejoin_room") {
         if (message.success) {
-            room_code = message.roomCode;
-            localStorage.setItem('currentRoomCode', room_code);
-            statusText.textContent = "Spiel des Raums: " + message.roomCode + " kann starten!";
+            roomCode = message.room_code;
+            localStorage.setItem('currentRoomCode', roomCode);
+            statusText.textContent = "Spiel des Raums: " + message.room_code + " kann starten!";
             showInRoomUI();
 
         } else {
 
             statusText.textContent = message.message;
-            if (message.action === "rejoinRoom") {
+            if (message.action === "rejoin_room") {
                 localStorage.removeItem('currentRoomCode');
-                room_code = "";
+                roomCode = "";
                 showHomepageUI();
                 refreshRoomList();
             }
         }
     }
 
-    if (message.action === "leaveRoom") {
+    if (message.action === "leave_room") {
         if (message.success) {
             statusText.textContent = message.message;
             localStorage.removeItem('currentRoomCode');
-            room_code = "";
+            roomCode = "";
             showHomepageUI();
             refreshRoomList();
         } else {
@@ -156,11 +150,11 @@ socket.onmessage = (event) => {
         }
     }
 
-    if (message.action === "playerLeft") {
+    if (message.action === "player_left") {
         statusText.textContent = message.message;
     }
 
-    if (message.action === "gameTest"){
+    if (message.action === "game_test"){
         button = document.getElementById("testButton");
 
         if (button.value === "X" || button.value === "")
@@ -170,7 +164,7 @@ socket.onmessage = (event) => {
         }
     }
 
-    if (message.action === "listRooms") {
+    if (message.action === "list_rooms") {
         if (message.rooms) {
             displayRoomList(message.rooms);
         } else {
