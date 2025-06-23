@@ -5,61 +5,69 @@ from moto import mock_aws
 import lambda_fn.database
 from datetime import datetime
 
+
 @pytest.fixture
 def mock_dynamodb_table():
     with mock_aws():
-        
+
         dynamodb = boto3.resource("dynamodb", region_name="eu-central-1")
 
         table = dynamodb.create_table(
             TableName="TicTacShootTestTable",
             KeySchema=[
-                {"AttributeName": "roomId", "KeyType": "HASH"},
+                {"AttributeName": "room_id", "KeyType": "HASH"},
             ],
             AttributeDefinitions=[
-                {"AttributeName": "roomId", "AttributeType": "S"},
+                {"AttributeName": "room_id", "AttributeType": "S"},
             ],
-            BillingMode="PAY_PER_REQUEST"
+            BillingMode="PAY_PER_REQUEST",
         )
         table.wait_until_exists()
-        yield table 
+        yield table
+
 
 def test_add_and_read_item(mock_dynamodb_table):
-    
+
     test_room_id = f"room-{uuid.uuid4().hex[:8]}"
     date_time = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
     test_item = {
-        "roomId": test_room_id,
-        "timeCreated": date_time,
+        "room_id": test_room_id,
+        "time_created": date_time,
     }
-    
-    lambda_fn.database.add_item(mock_dynamodb_table,test_item)
 
-    response = lambda_fn.database.read_item(mock_dynamodb_table,{"roomId": test_room_id})
-    item = response.get("Item")  
+    lambda_fn.database.add_item(mock_dynamodb_table, test_item)
+
+    response = lambda_fn.database.read_item(
+        mock_dynamodb_table, {"room_id": test_room_id}
+    )
+    item = response.get("Item")
 
     assert item is not None
-    assert item["roomId"] == test_room_id
-    assert item["timeCreated"] == date_time
-    
+    assert item["room_id"] == test_room_id
+    assert item["time_created"] == date_time
+
 
 def test_delete_item(mock_dynamodb_table):
 
     test_room_id = f"room-{uuid.uuid4().hex[:8]}"
     date_time = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
     test_item = {
-        "roomId": test_room_id,
-        "timeCreated": date_time,
+        "room_id": test_room_id,
+        "time_created": date_time,
     }
 
     lambda_fn.database.add_item(mock_dynamodb_table, test_item)
 
-    response_before = lambda_fn.database.read_item(mock_dynamodb_table, {"roomId": test_room_id})
+    response_before = lambda_fn.database.read_item(
+        mock_dynamodb_table, {"room_id": test_room_id}
+    )
     assert response_before.get("Item") is not None
-    assert response_before.get("Item")["roomId"] == test_room_id
-    assert response_before.get("Item")["timeCreated"] == date_time
+    assert response_before.get("Item")["room_id"] == test_room_id
+    assert response_before.get("Item")["time_created"] == date_time
 
-    lambda_fn.database.delete_item(mock_dynamodb_table, {"roomId": test_room_id})
-    
-    response_after = lambda_fn.database.read_item(mock_dynamodb_table, {"roomId": test_room_id})
+    lambda_fn.database.delete_item(mock_dynamodb_table, {"room_id": test_room_id})
+
+    response_after = lambda_fn.database.read_item(
+        mock_dynamodb_table, {"room_id": test_room_id}
+    )
     assert response_after.get("Item") is None

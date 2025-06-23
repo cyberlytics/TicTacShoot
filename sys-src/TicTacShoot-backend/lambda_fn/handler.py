@@ -375,8 +375,8 @@ def handle_make_move(event, connection_id, api):
         return {"statusCode": 500}
 
 
-def send_message(connection_id, api, message):
+def send_message(con_id, api, message):
     api.post_to_connection(
-        ConnectionId=connection_id,
+        ConnectionId=con_id,
         Data=json.dumps(message).encode("utf-8"),
     )
