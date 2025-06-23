@@ -9,10 +9,27 @@
 </head>
     <body>
         <h1>TicTacShoot</h1>
+        <p id="roomcode" style="display: none;"></p>
         <p id="status">Verbinde...</p>
 
+        <input type="text" id="roomCodeInput" placeholder="ROOMCODE" />
+        <input type="button" class="btn" id= "joinRoomBtn" value="RAUM BEITRETEN" onclick="joinRoom()">
+        <input type="button" class="btn" id= "createRoomBtn" value="RAUM ERSTELLEN" onclick="createRoom()">
+        <input type="button" class="btn" id="leaveRoomBtn" value="RAUM VERLASSEN" onclick="leaveRoom()" style="display: none;">
+        
 
-        <input type="button" class="btn" value="test lambda" onclick="test()">
+        <div id="roomListContainer" style="display: block;">
+            <h3>Offene Räume</h3>
+            <button onclick="refreshRoomList()"> Aktualisieren</button>
+            <div id="roomList">
+                <p>Lade Räume...</p>
+            </div>
+        </div>
+
+
+        <div class="testField" id="testDiv" value = "Ich bin ein test button" style="display: none;">
+            <input type="button" id="testButton" value="" onclick="gameTest()">
+        </div>
 
         <script language="JavaScript" src="index.js" type="text/javascript"></script>
      

@@ -32,9 +32,13 @@ class TicTacShootStack(Stack):
             sources=[s3deploy.Source.asset("../../TicTacShoot-frontend/")],
             destination_bucket=website_bucket,
             retain_on_delete=False,
+            # Fixed caching issues 
+            cache_control=[
+                s3deploy.CacheControl.from_string("no-cache, no-store, must-revalidate")
+                ]
         )
 
-        
+        # DynamoDB-Tabelle für die Spielräume
         database = dynamodb.Table(
             self,"TicTacShootTable",
             partition_key=dynamodb.Attribute(name="roomId", type=dynamodb.AttributeType.STRING),
@@ -47,7 +51,7 @@ class TicTacShootStack(Stack):
             handler="handler.handler",
             code=_lambda.Code.from_asset("../../TicTacShoot-backend/lambda_fn/"),
             environment={
-                "database": "TicTacShootTable"
+                "database": database.table_name,
             }
         )
         database.grant_read_write_data(lambda_fn)
@@ -70,7 +74,8 @@ class TicTacShootStack(Stack):
         )
 
         deployment = apigwv2.CfnDeployment(self, "WebSocketDeployment", api_id=ws_api.ref)
-        for route in ["$connect","test"]:
+
+        for route in ["$connect","test","createRoom","joinRoom","leaveRoom" ,"gameTest","listRooms", "rejoinRoom"]:
             route_element = apigwv2.CfnRoute(
                 self, f"{route}Route",
                 api_id=ws_api.ref,
