@@ -121,6 +121,8 @@ function makeMove(buttonId) {
 
 function checkWin() {
   gameStatus = document.getElementById("gameStatus");
+
+  // check winning moves
   for (const [pos_1, pos_2, pos_3] of winningMoves) {
     btnValue1 = document.getElementById(`gameButton${pos_1}`).textContent;
     btnValue2 = document.getElementById(`gameButton${pos_2}`).textContent;
@@ -135,6 +137,21 @@ function checkWin() {
       gameStatus.textContent = `${btnValue1} won the game!`;
       document.getElementById("currentPlayerDisplay").style.display = "none";
     }
+  }
+
+  // check if there is a free cell
+  let draw = true;
+  for (let i = 1; i <= 9; i++) {
+    btnValue = document.getElementById(`gameButton${i}`).textContent;
+
+    if (btnValue == "") {
+      draw = false;
+    }
+  }
+  if (draw) {
+    console.log("It's a draw!");
+    gameStatus.textContent = "It's a draw!";
+    document.getElementById("currentPlayerDisplay").style.display = "none";
   }
 }
 
@@ -207,15 +224,6 @@ socket.onmessage = (event) => {
 
   if (message.action === "player_left") {
     statusText.textContent = message.message;
-  }
-
-  if (message.action === "game_test") {
-    button = document.getElementById("testButton");
-
-    if (button.value === "X" || button.value === "") button.value = "O";
-    else if (button.value === "O") {
-      button.value = "X";
-    }
   }
 
   if (message.action === "list_rooms") {

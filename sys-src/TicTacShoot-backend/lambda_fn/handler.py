@@ -285,7 +285,8 @@ def handle_list_rooms(event, connection_id, api):
         message = {"action": "list_rooms", "rooms": open_rooms}
 
         api.post_to_connection(
-            ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
+            ConnectionId=connection_id,
+            Data=json.dumps(message).encode("utf-8"),
         )
 
         return {"statusCode": 200}
@@ -313,7 +314,8 @@ def handle_test(event, connection_id, api):
     message = {"action": "test", "data": "Testnachricht"}
     try:
         api.post_to_connection(
-            ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
+            ConnectionId=connection_id,
+            Data=json.dumps(message).encode("utf-8"),
         )
         print("Nachricht erfolgreich gesendet")
         return {"statusCode": 200}
@@ -345,7 +347,8 @@ def handle_make_move(event, connection_id, api):
 
         for connection in room["connections"]:
             api.post_to_connection(
-                ConnectionId=connection, Data=json.dumps(message).encode("utf-8")
+                ConnectionId=connection,
+                Data=json.dumps(message).encode("utf-8"),
             )
 
         return {"statusCode": 200}
@@ -370,3 +373,10 @@ def handle_make_move(event, connection_id, api):
             print(str(ex))
 
         return {"statusCode": 500}
+
+
+def send_message(connection_id, api, message):
+    api.post_to_connection(
+        ConnectionId=connection_id,
+        Data=json.dumps(message).encode("utf-8"),
+    )
