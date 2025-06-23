@@ -17,7 +17,7 @@ def handler(event, context):
     api = boto3.client("apigatewaymanagementapi", endpoint_url=f"https://{API_URL}")
     route_key = event.get("requestContext", {}).get("routeKey")
     connection_id = event.get("requestContext", {}).get("connectionId")
-    
+
     if route_key == "$connect":
         print("Neue Verbindung hergestellt.")
         return {"statusCode": 200}
@@ -30,7 +30,7 @@ def handler(event, context):
 
     if route_key == "join_room":
         return handle_join_room(event, connection_id, api)
-    
+
     if route_key == "rejoin_room":
         return handle_rejoin_room(event, connection_id, api)
 
@@ -39,6 +39,9 @@ def handler(event, context):
 
     if route_key == "list_rooms":
         return handle_list_rooms(event, connection_id, api)
+
+    if route_key == "make_move":
+        return handle_make_move(event, connection_id, api)
 
     return {"statusCode": 400, "body": "Unknown route"}
 
@@ -60,7 +63,11 @@ def handle_create_room(event, connection_id, api):
             }
         )
 
-        message = {"action": "create_room", "room_code": room_code}
+        message = {
+            "action": "create_room",
+            "room_code": room_code,
+            "connection_id": connection_id,
+        }
 
         api.post_to_connection(
             ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
@@ -144,6 +151,9 @@ def handle_join_room(event, connection_id, api):
                 "success": True,
                 "room_code": room_code,
                 "message": "Successfully joined room",
+                "connection_id": connection_id,
+                "player_1": room["connections"],
+                "player_2": connection_id,
             }
 
         # if the user successfully joined a room --> notify all connections
@@ -193,14 +203,19 @@ def handle_rejoin_room(event, connection_id, api):
                 "success": False,
                 "message": "Room no longer exists",
             }
-            api.post_to_connection(ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8"))
+            api.post_to_connection(
+                ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
+            )
             return {"statusCode": 200}
 
         # check for dead connection ids by pinging them
         active_connections = []
         for conn in room["connections"]:
             try:
-                api.post_to_connection(ConnectionId=conn, Data=json.dumps({"action": "ping"}).encode("utf-8"))
+                api.post_to_connection(
+                    ConnectionId=conn,
+                    Data=json.dumps({"action": "ping"}).encode("utf-8"),
+                )
                 active_connections.append(conn)
             except:
                 pass
@@ -208,7 +223,7 @@ def handle_rejoin_room(event, connection_id, api):
         # add the new connection
         if len(active_connections) < 2:
             active_connections.append(connection_id)
-            
+
             db.update_item(
                 Key={"room_id": room_code},
                 UpdateExpression="SET connections = :val1",
@@ -222,8 +237,10 @@ def handle_rejoin_room(event, connection_id, api):
                 "room_code": room_code,
                 "message": "Successfully rejoined room",
             }
-            
-            api.post_to_connection(ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8"))
+
+            api.post_to_connection(
+                ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
+            )
 
             # message for other connections in room
             message = {
@@ -232,21 +249,26 @@ def handle_rejoin_room(event, connection_id, api):
                 "room_code": room_code,
                 "message": f"Player({connection_id}) successfully rejoined room",
             }
-            
+
             for connection in active_connections:
-                if connection != connection_id: 
+                if connection != connection_id:
                     try:
-                        api.post_to_connection(ConnectionId=connection, Data=json.dumps(message).encode("utf-8"))
+                        api.post_to_connection(
+                            ConnectionId=connection,
+                            Data=json.dumps(message).encode("utf-8"),
+                        )
                     except:
                         pass
         else:
-            
+
             message = {
                 "action": "rejoin_room",
                 "success": False,
                 "message": "Room is full",
             }
-            api.post_to_connection(ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8"))
+            api.post_to_connection(
+                ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
+            )
 
         return {"statusCode": 200}
 
@@ -258,7 +280,10 @@ def handle_rejoin_room(event, connection_id, api):
                 "success": False,
                 "message": "Error rejoining room",
             }
-            api.post_to_connection(ConnectionId=connection_id,Data=json.dumps(error_message).encode("utf-8"))
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(error_message).encode("utf-8"),
+            )
         except:
             pass
         return {"statusCode": 500}
@@ -273,7 +298,7 @@ def handle_leave_room(event, connection_id, api):
 
         new_connections = room["connections"]
         new_connections.remove(connection_id)
-        
+
         # if room is empty, delete it from database
         if not new_connections:
             db.delete_item(Key={"room_id": room_code})
@@ -293,7 +318,7 @@ def handle_leave_room(event, connection_id, api):
                 UpdateExpression="SET connections = :val1",
                 ExpressionAttributeValues={":val1": new_connections},
             )
-            
+
             # notify the leaving user
             leave_message = {
                 "action": "leave_room",
@@ -304,14 +329,14 @@ def handle_leave_room(event, connection_id, api):
                 ConnectionId=connection_id,
                 Data=json.dumps(leave_message).encode("utf-8"),
             )
-            
+
             # notify remaining users
             player_left_message = {
                 "action": "player_left",
                 "message": f"Ein Spieler({connection_id}) hat den Raum {room_code} verlassen.",
                 "room_code": room_code,
             }
-            
+
             for connections in new_connections:
                 try:
                     api.post_to_connection(
@@ -341,31 +366,31 @@ def handle_leave_room(event, connection_id, api):
 
 
 def handle_list_rooms(event, connection_id, api):
+    print("Handle list rooms invoked")
     try:
         response = db.scan()
         rooms = response.get("Items", [])
-        
+
         open_rooms = []
         for room in rooms:
             if len(room.get("connections", [])) < 2:
-                open_rooms.append({
-                    "room_id": room["room_id"],
-                    "time_created": room["time_created"],
-                    "player_count": len(room.get("connections", []))
-                })
-        
-        message = {
-            "action": "list_rooms",
-            "rooms": open_rooms
-        }
-        
+                open_rooms.append(
+                    {
+                        "room_id": room["room_id"],
+                        "time_created": room["time_created"],
+                        "player_count": len(room.get("connections", [])),
+                    }
+                )
+
+        message = {"action": "list_rooms", "rooms": open_rooms}
+
         api.post_to_connection(
             ConnectionId=connection_id,
-            Data=json.dumps(message).encode("utf-8")
+            Data=json.dumps(message).encode("utf-8"),
         )
-        
+
         return {"statusCode": 200}
-        
+
     except Exception as e:
         print(f"Fehler beim Auflisten der Räume: {str(e)}")
         try:
@@ -389,7 +414,8 @@ def handle_test(event, connection_id, api):
     message = {"action": "test", "data": "Testnachricht"}
     try:
         api.post_to_connection(
-            ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
+            ConnectionId=connection_id,
+            Data=json.dumps(message).encode("utf-8"),
         )
         print("Nachricht erfolgreich gesendet")
         return {"statusCode": 200}
@@ -397,3 +423,60 @@ def handle_test(event, connection_id, api):
     except Exception as e:
         print(f"Fehler beim Senden: {str(e)}")
         return {"statusCode": 500}
+
+
+def handle_make_move(event, connection_id, api):
+
+    try:
+
+        body = json.loads(event.get("body", "{}"))
+        room_code = body.get("room_code")
+        button_id = body.get("button_id")
+
+        response = db.get_item(Key={"room_id": room_code})
+        room = response.get("Item")
+
+        message = {
+            "action": "make_move",
+            "success": True,
+            "message": "button was pressed",
+            "room_code": room_code,
+            "button_id": button_id,
+            "connection_id": connection_id,
+        }
+
+        for connection in room["connections"]:
+            api.post_to_connection(
+                ConnectionId=connection,
+                Data=json.dumps(message).encode("utf-8"),
+            )
+
+        return {"statusCode": 200}
+
+    except Exception as e:
+
+        print(f"Fehler beim test button des Raums: {str(e)}")
+        try:
+            error_message = {
+                "action": "make_move",
+                "success": False,
+                "message": "Error pressing button",
+                "room_code": room_code,
+                "button_id": button_id,
+            }
+
+            api.post_to_connection(
+                ConnectionId=connection_id,
+                Data=json.dumps(error_message).encode("utf-8"),
+            )
+        except Exception as ex:
+            print(str(ex))
+
+        return {"statusCode": 500}
+
+
+def send_message(con_id, api, message):
+    api.post_to_connection(
+        ConnectionId=con_id,
+        Data=json.dumps(message).encode("utf-8"),
+    )
