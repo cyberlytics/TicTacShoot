@@ -9,19 +9,28 @@ let player1 = ""; // X
 let player2 = ""; // O
 let currentPlayer = player1;
 let myTurn = false;
+let playerID = localStorage.getItem("playerID");
 
 socket.onopen = () => {
   statusText.textContent = "Erfolgreich mit dem Websocket verbunden";
   const savedRoomCode = localStorage.getItem("currentRoomCode");
-  if (savedRoomCode) {
+  console.log("Aktuelle PlayerID: " + playerID);
+  if(!playerID){
+    id = generatePlayerID();
+    playerID = id;
+    localStorage.setItem("playerID", id);
+    console.log("Neue PlayerID generiert: " + id);
+  }
+
+  if(savedRoomCode) {
     roomCode = savedRoomCode;
     socket.send(JSON.stringify({ action: "rejoin_room", room_code: savedRoomCode }));
     showInRoomUI();
     statusText.textContent = "Trete Raum " + savedRoomCode + " wieder bei...";
   } else {
     refreshRoomList();
-  }
-};
+  };
+}
 
 socket.onerror = () => {
   statusText.textContent = "Fehler bei Verbindung";
@@ -32,7 +41,13 @@ function test() {
 }
 
 function createRoom() {
-  socket.send(JSON.stringify({ action: "create_room" }));
+  socket.send(JSON.stringify({ action: "create_room", player_id: playerID }));
+}
+
+function generatePlayerID() {
+  const randomId = Math.random().toString(36).substring(2, 10); 
+  console.log("Generierte PlayerID: " + randomId); 
+  return randomId;
 }
 
 function joinRoom() {
@@ -43,11 +58,11 @@ function joinRoom() {
     return;
   }
 
-  socket.send(JSON.stringify({ action: "join_room", room_code: input }));
+  socket.send(JSON.stringify({ action: "join_room", room_code: input, player_id: playerID }));
 }
 
 function joinRoomById(roomId) {
-  socket.send(JSON.stringify({ action: "join_room", room_code: roomId }));
+  socket.send(JSON.stringify({ action: "join_room", room_code: roomId, player_id: playerID }));
 }
 
 function leaveRoom() {
@@ -93,13 +108,10 @@ function displayRoomList(rooms) {
             <div>
                 <div>
                     <div>Raum: ${room.room_id}</div>
-                    <div>Raum: ${room.room_id}</div>
                     <div>
-                        Spieler: ${room.player_count}/2 | Erstellt: ${room.time_created}
                         Spieler: ${room.player_count}/2 | Erstellt: ${room.time_created}
                     </div>
                 </div>
-                <button onclick="joinRoomById('${room.room_id}')">
                 <button onclick="joinRoomById('${room.room_id}')">
                     Beitreten
                 </button>
@@ -116,6 +128,7 @@ function makeMove(buttonId) {
       action: "make_move",
       room_code: roomCode,
       button_id: buttonId,
+      player_id: playerID
     })
   );
 }
@@ -220,6 +233,44 @@ function initializeBoard(rows, cols, containerId) {
   document.getElementById("gameField").style.display = "block";
 }
 
+function boardToDict(){
+  const boardState = {
+    player1: player1,
+    player2: player2,
+    rows: numRows,
+    cols: numCols,
+    currentPlayer: currentPlayer
+  }
+
+  for (let row = 0; row<numRows;row++){
+    for (let col = 0; col< numCols;col++){
+      button = board[row][col];
+        boardState[button.id] = button.textContent;
+    }
+  }
+  return boardState;
+}
+
+function updateDbEntry(){
+  dict = boardToDict();
+  socket.send(JSON.stringify({ action: "update_db_entry", room_code: roomCode, game_state: dict }));
+}
+
+
+function updateButtons(){
+  for (let row = 0; row<numRows;row++){
+    for (let col = 0; col< numCols;col++){
+      button = board[row][col];
+      if (button.textContent === "X"){
+        button.style.backgroundColor = "blue";
+      }
+      if (button.textContent === "O"){
+        button.style.backgroundColor = "red";
+      }
+    }
+  }
+}
+
 socket.onmessage = (event) => {
   const message = JSON.parse(event.data);
   console.log("Empfangen:", message);
@@ -241,11 +292,11 @@ socket.onmessage = (event) => {
   if (message.action === "error_creating_room") {
     statusText.textContent = message.message;
   }
-  if (message.action === "join_room" || message.action === "rejoin_room") {
+  if (message.action === "join_room") {
     // update statusText that the game is ready if a user joined
     if (message.success) {
       // set players by connectionids
-      player1 = message.player_1;
+      player1 = message.player_1[0];
       player2 = message.player_2;
       currentPlayer = player1;
       myTurn = false;
@@ -265,12 +316,55 @@ socket.onmessage = (event) => {
       console.log("Player 2: " + player2);
     } else {
       statusText.textContent = message.message;
+      
+    }
+  }
+  if (message.action === "rejoin_room"){
+    if (message.success) {
+      // update room ui
+      roomCode = message.room_code;
+      statusText.textContent = "Spiel des Raums: " + message.room_code + " kann starten!";
+
+      initializeBoard(numRows, numCols, "board");
+      showInRoomUI();
+      updateCurrentPlayerDisplay();
+
+      localStorage.setItem("currentRoomCode", roomCode);
+
+      socket.send(JSON.stringify({ action: "update_board", room_code: roomCode }));
+    }
+    else {
+      statusText.textContent = message.message;
       if (message.action === "rejoin_room") {
         localStorage.removeItem("currentRoomCode");
         roomCode = "";
         showHomepageUI();
         refreshRoomList();
       }
+    }
+  }
+
+  if (message.action === "update_board") {
+    // TODO update the js file of the rejoining user
+    if (message.success){
+      console.log("DAS BOARD WIRD UPDATED");
+      gameState = message.game_state;
+      player1 = gameState.player1;
+      player2 = gameState.player2;
+      numRows = gameState.rows;
+      numCols = gameState.cols;
+      currentPlayer = gameState.currentPlayer;
+      
+      initializeBoard(numRows, numCols, "board");
+
+      for (let row = 0; row<numRows;row++){
+        for (let col = 0; col< numCols;col++){
+          key = `button-${row}-${col}`
+          board[row][col].textContent = gameState[key];
+        }
+      }
+      updateCurrentPlayerDisplay(); 
+      updateButtons(); 
     }
   }
 
@@ -297,14 +391,15 @@ socket.onmessage = (event) => {
       document.getElementById("roomList").innerHTML = "<p>Keine offenen Räume gefunden!.</p>";
     }
   }
-
+  
   if (message.action === "make_move") {
     if (!message.success) {
       return;
     }
 
     // check if its the players turn
-    if (currentPlayer != message.connection_id) {
+  if (currentPlayer !== message.player_id) {
+      console.log("Move nicht erlaubt, da es nicht dein Zug ist.");
       return;
     }
 
@@ -317,16 +412,15 @@ socket.onmessage = (event) => {
     // place stone and change player
     if (currentPlayer == player1) {
       button.textContent = "X";
-      button.style.backgroundColor = "blue";
       currentPlayer = player2;
     } else {
       button.textContent = "O";
-      button.style.backgroundColor = "red";
       currentPlayer = player1;
     }
 
-    console.log(myTurn);
+    console.log("Aktueller Spieler:", currentPlayer);
 
+    updateButtons();
     updateCurrentPlayerDisplay();
 
     // check gamestate for a player win
@@ -347,5 +441,6 @@ socket.onmessage = (event) => {
       document.getElementById("gameStatus").textContent = "Es gibt ein Unentschieden!";
       document.getElementById("currentPlayerDisplay").style.display = "none";
     }
+    updateDbEntry();
   }
 };

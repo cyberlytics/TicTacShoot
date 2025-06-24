@@ -91,6 +91,8 @@ class TicTacShootStack(Stack):
             "list_rooms",
             "make_move",
             "rejoin_room",
+            "update_board",
+            "update_db_entry"
         ]
         for route in routes:
             route_element = apigwv2.CfnRoute(

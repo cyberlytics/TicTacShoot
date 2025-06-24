@@ -4,6 +4,7 @@ import os
 import random
 import string
 from datetime import datetime
+from decimal import Decimal
 
 # Lambda-Funktion für WebSocket-Verbindungen
 
@@ -42,6 +43,12 @@ def handler(event, context):
 
     if route_key == "make_move":
         return handle_make_move(event, connection_id, api)
+    
+    if route_key == "update_db_entry":
+        return handle_update_db_entry(event, connection_id, api)
+    
+    if route_key == "update_board":
+        return handle_update_board(event, connection_id, api)
 
     return {"statusCode": 400, "body": "Unknown route"}
 
@@ -52,6 +59,8 @@ def generate_room_code():
 
 def handle_create_room(event, connection_id, api):
     try:
+        body = json.loads(event.get("body", "{}"))
+        player_id = body.get("player_id")
         room_code = generate_room_code()
         print("ROOMCODE: " + room_code)
         time_created = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
@@ -60,6 +69,7 @@ def handle_create_room(event, connection_id, api):
                 "room_id": room_code,
                 "time_created": time_created,
                 "connections": [connection_id],
+                "player_ids":[player_id]
             }
         )
 
@@ -138,23 +148,31 @@ def handle_join_room(event, connection_id, api):
             }
 
         else:
+            player_id = body.get("player_id")
+            print("ID DES JOINERS:",player_id)
             new_connections = room["connections"] + [connection_id]
+            new_player_ids = room["player_ids"] +[player_id]
             # https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html
             # update databank entry for that roomCode
             db.update_item(
                 Key={"room_id": room_code},
-                UpdateExpression="SET connections = :val1",
-                ExpressionAttributeValues={":val1": new_connections},
+                UpdateExpression="SET connections = :connections, player_ids = :player_ids",
+                ExpressionAttributeValues={
+                    ":connections": new_connections,
+                    ":player_ids": new_player_ids
+                },
             )
+            
             message = {
                 "action": "join_room",
                 "success": True,
                 "room_code": room_code,
                 "message": "Successfully joined room",
                 "connection_id": connection_id,
-                "player_1": room["connections"],
-                "player_2": connection_id,
+                "player_1": room["player_ids"],
+                "player_2": player_id,
             }
+
 
         # if the user successfully joined a room --> notify all connections
         if message["success"]:
@@ -428,10 +446,10 @@ def handle_test(event, connection_id, api):
 def handle_make_move(event, connection_id, api):
 
     try:
-
         body = json.loads(event.get("body", "{}"))
         room_code = body.get("room_code")
         button_id = body.get("button_id")
+        player_id = body.get("player_id")
 
         response = db.get_item(Key={"room_id": room_code})
         room = response.get("Item")
@@ -442,7 +460,7 @@ def handle_make_move(event, connection_id, api):
             "message": "button was pressed",
             "room_code": room_code,
             "button_id": button_id,
-            "connection_id": connection_id,
+            "player_id": player_id,
         }
 
         for connection in room["connections"]:
@@ -470,10 +488,93 @@ def handle_make_move(event, connection_id, api):
                 Data=json.dumps(error_message).encode("utf-8"),
             )
         except Exception as ex:
-            print(str(ex))
+             print(f"Fehler beim test button des Raums: {str(ex)}")
 
         return {"statusCode": 500}
+    
+# Custom JSON encoder for Decimal types
+def decimal_default(obj):
+    """JSON serializer for objects not serializable by default json code"""
+    if isinstance(obj, Decimal):
+        return int(obj)
 
+
+def handle_update_db_entry(event, connection_id, api):
+    try:
+
+        
+        body = json.loads(event.get("body", "{}"))
+        room_code = body.get("room_code")
+        game_state = body.get("game_state")
+        response = db.get_item(Key={"room_id": room_code})
+        room = response.get("Item")
+
+        db.update_item(
+            Key={"room_id": room_code},
+            UpdateExpression="SET game_state = :val1",
+            ExpressionAttributeValues={":val1": game_state},
+        )
+
+        print(f"Updated game state for room {room_code}: {game_state}")
+
+        return {"statusCode": 200}
+
+    except Exception as e:
+        try:
+            print(f"Error updating database entry: {str(e)}")
+            error_message = {
+                "action": "update_db_entry",
+                "success": False,
+                "message": "Error updating database entry",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id, Data=json.dumps(error_message).encode("utf-8")
+            )
+            return {"statusCode": 500}
+    
+        except Exception as ex:
+            print(str(ex))
+
+def handle_update_board(event, connection_id, api):
+    try:
+        body = json.loads(event.get("body", "{}"))
+        room_code = body.get("room_code")
+        response = db.get_item(Key={"room_id": room_code})
+        room= response.get("Item")
+        game_state = room.get("game_state", {})
+        print(game_state)
+
+        message = {
+            "action": "update_board",
+            "success": True,
+            "message": "Updating gamestate",
+            "room_code": room_code,
+            "game_state": game_state
+        }
+        
+        for connection in room["connections"]:
+                api.post_to_connection(
+                    ConnectionId=connection,
+                    Data=json.dumps(message, default=decimal_default).encode("utf-8"),
+                )
+
+        return{"statusCode": 200}
+    
+    except Exception as e:
+        try: 
+            print(f"Error updating board: {str(e)}")
+            error_message = {
+                "action": "update_board",
+                "success": False,
+                "message": "Error updating board",
+            }
+            api.post_to_connection(
+                ConnectionId=connection_id, Data=json.dumps(error_message).encode("utf-8")
+            )
+            return {"statusCode": 500}
+    
+        except Exception as ex:
+                print(str(ex))
 
 def send_message(con_id, api, message):
     api.post_to_connection(
