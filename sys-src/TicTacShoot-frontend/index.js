@@ -2,8 +2,8 @@ const statusText = document.getElementById("status");
 const socket = new WebSocket("wss://kjqyt76qp3.execute-api.eu-central-1.amazonaws.com/prod/");
 
 let board = [];
-let numCols = 4;
-let numRows = 4;
+let numCols = 3;
+let numRows = 3;
 let roomCode = "";
 let player1 = ""; // X
 let player2 = ""; // O
@@ -31,9 +31,7 @@ function createRoom() {
 }
 
 function createSuperRoom() {
-  socket.send(
-    JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "super", cols: numCols, rows: numRows })
-  );
+  socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "super", cols: 4, rows: 4 }));
 }
 
 function joinRoom() {

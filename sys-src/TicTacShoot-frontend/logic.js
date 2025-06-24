@@ -10,8 +10,8 @@ function checkDraw() {
 
   if (isDraw) {
     gameOver = true;
-    console.log("Es gibt ein Unentschieden!");
-    document.getElementById("gameStatus").textContent = "Es gibt ein Unentschieden!";
+    console.log("Unentschieden!");
+    document.getElementById("gameStatus").textContent = "Unentschieden";
     document.getElementById("currentPlayerDisplay").style.display = "none";
   }
   return true;
@@ -68,12 +68,12 @@ function checkWin() {
   }
 
   if (result != "") {
-    if (result === "X") result = "Blau";
+    if (result === "X") result = "Weiss";
     else result = "Rot";
 
     gameOver = true;
     console.log(result, "hat gewonnen!");
-    document.getElementById("gameStatus").textContent = `${result} hat gewonnen!`;
+    document.getElementById("gameStatus").textContent = `${result} hat gewonnen`;
     document.getElementById("currentPlayerDisplay").style.display = "none";
   }
 }

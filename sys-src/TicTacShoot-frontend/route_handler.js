@@ -168,9 +168,11 @@ function handleMakeMove(message) {
   // place stone and change player
   if (currentPlayer == player1) {
     button.textContent = "X";
+    button.classList.add("x");
     currentPlayer = player2;
   } else {
     button.textContent = "O";
+    button.classList.add("o");
     currentPlayer = player1;
   }
 
@@ -191,7 +193,9 @@ function handleMakeMove(message) {
         let button = document.getElementById(newButtonID);
         if (button) {
           button.textContent = "";
-          button.style.backgroundColor = "grey";
+          button.classList.remove("o");
+          button.classList.remove("x");
+          //button.style.backgroundColor = "grey";
         }
       }
     }

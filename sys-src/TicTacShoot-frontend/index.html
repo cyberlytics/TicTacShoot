@@ -4,34 +4,37 @@
 <head>
     <meta charset="UTF-8" />
     <link rel="stylesheet" href="index.css">
+    <link href="https://fonts.googleapis.com/css2?family=Nosifer&display=swap" rel="stylesheet">
     <title>TicTacShoot</title>
   
 </head>
     <body>
-        <h1>TicTacShoot</h1>
-        <p id="roomcode" style="display: none;"></p>
-        <p id="status">Verbinde...</p>
+        <div class="SubBody">
+            <h1>TicTacShoot</h1>
+            <p id="roomcode" style="display: none;"></p>
+            <p id="status">Verbinde...</p>
 
 
-        <!-- 3x3 grid with current player info -->
-        <div id="gameField">
-            <p id="gameStatus"></p>
-            <p id="currentPlayerDisplay"></p>
-            <div id="board"></div>
-        </div>
+            <!-- 3x3 grid with current player info -->
+            <div id="gameField">
+                <p id="gameStatus"></p>
+                <p id="currentPlayerDisplay"></p>
+                <div id="board"></div>
+            </div>
 
-        <input type="text" id="roomCodeInput" placeholder="ROOMCODE" />
-        <input type="button" class="btn" id= "joinRoomBtn" value="RAUM BEITRETEN" onclick="joinRoom()">
-        <input type="button" class="btn" id= "createRoomBtn" value="RAUM ERSTELLEN" onclick="createRoom()">
-        <input type="button" class="btn" id= "createSuperRoomBtn" value="SUPER RAUM ERSTELLEN" onclick="createSuperRoom()">
-        <input type="button" class="btn" id="leaveRoomBtn" value="RAUM VERLASSEN" onclick="leaveRoom()" style="display: none;">
-        
+            <input type="text" id="roomCodeInput" placeholder="ROOMCODE" />
+            <input type="button" class="btn" id= "joinRoomBtn" value="RAUM BEITRETEN" onclick="joinRoom()">
+            <input type="button" class="btn" id= "createRoomBtn" value="RAUM ERSTELLEN" onclick="createRoom()">
+            <input type="button" class="btn" id= "createSuperRoomBtn" value="SUPER RAUM ERSTELLEN" onclick="createSuperRoom()">
+            <input type="button" class="btn" id="leaveRoomBtn" value="RAUM VERLASSEN" onclick="leaveRoom()" style="display: none;">
+            
 
-        <div id="roomListContainer" style="display: block;">
-            <h3>Offene Räume</h3>
-            <button onclick="refreshRoomList()"> Aktualisieren</button>
-            <div id="roomList">
-                <p>Lade Räume...</p>
+            <div id="roomListContainer" style="display: block;">
+                <h3>Offene Räume</h3>
+                <button onclick="refreshRoomList()"> Aktualisieren</button>
+                <div id="roomList">
+                    <p>Lade Räume...</p>
+                </div>
             </div>
         </div>
 

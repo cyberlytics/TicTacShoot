@@ -2,7 +2,7 @@ function updateCurrentPlayerDisplay() {
   currentPlayerDisplay = document.getElementById("currentPlayerDisplay");
 
   if (currentPlayer === player1) {
-    currentPlayerDisplay.textContent = "Blau ist dran!";
+    currentPlayerDisplay.textContent = "Weiss ist dran!";
   } else {
     currentPlayerDisplay.textContent = "Rot ist dran!";
   }
@@ -77,38 +77,53 @@ function displayRoomList(rooms) {
     return;
   }
 
-  let roomListHTML = "";
+  let tableHTML = `
+    <table class="room-table">
+      <thead>
+        <tr>
+          <th>Raumcode</th>
+          <th>Spieler</th>
+          <th>Erstellt</th>
+          <th>Aktion</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
   rooms.forEach((room) => {
-    roomListHTML += `
-            <div>
-                <div>
-                    <div>Raum: ${room.room_id}</div>
-                    <div>
-                        Spieler: ${room.player_count}/2 | Modus: ${room.game_mode} | Erstellt: ${room.time_created} 
-                    </div>
-                </div>
-                <button onclick="joinRoomById('${room.room_id}')">
-                    Beitreten
-                </button>
-            </div>
-        `;
+    tableHTML += `
+      <tr>
+        <td>${room.room_id}</td>
+        <td>${room.player_count}/2</td>
+        <td>${room.time_created}</td>
+        <td>
+          <button onclick="joinRoomById('${room.room_id}')">Beitreten</button>
+        </td>
+      </tr>
+    `;
   });
+  tableHTML += `
+      </tbody>
+    </table>
+  `;
 
-  roomListElement.innerHTML = roomListHTML;
+  roomListElement.innerHTML = tableHTML;
 }
 
 function updateButtons() {
   for (let row = 0; row < numRows; row++) {
     for (let col = 0; col < numCols; col++) {
       button = board[row][col];
-      if (button.textContent === "X") {
+
+      /*if (button.textContent === "X") {
         button.style.backgroundColor = "blue";
       }
       if (button.textContent === "O") {
         button.style.backgroundColor = "red";
-      }
+      }*/
       if (button.id === superFieldButtonID) {
-        button.style.backgroundColor = "yellow";
+        if (button.textContent === "") {
+          button.style.backgroundColor = "yellow";
+        }
       }
     }
   }
