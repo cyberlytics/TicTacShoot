@@ -1,0 +1,115 @@
+function updateCurrentPlayerDisplay() {
+  currentPlayerDisplay = document.getElementById("currentPlayerDisplay");
+
+  if (currentPlayer === player1) {
+    currentPlayerDisplay.textContent = "Blau ist dran!";
+  } else {
+    currentPlayerDisplay.textContent = "Rot ist dran!";
+  }
+}
+
+function initializeBoard(rows, cols, containerId) {
+  const container = document.getElementById(containerId);
+  // Clear existing content --> else possible to get 3x6 grid with 3x3 game board
+  container.innerHTML = "";
+
+  board = [];
+
+  for (let i = 0; i < rows; i++) {
+    const row = [];
+    const rowDiv = document.createElement("div");
+    rowDiv.style.display = "flex";
+
+    for (let j = 0; j < cols; j++) {
+      const button = document.createElement("button");
+      //button.textContent = "";
+      button.id = `button-${i}-${j}`;
+      button.className = "gameButton";
+      button.onclick = () => makeMove(button.id, false);
+      button.style.margin = "4px";
+
+      row.push(button);
+      rowDiv.appendChild(button);
+    }
+
+    board.push(row);
+    container.appendChild(rowDiv);
+  }
+  if (gameMode === "super" && superFieldButtonID) {
+    let superFieldButton = document.getElementById(superFieldButtonID);
+    superFieldButton.onclick = () => makeMoveSuperField(superFieldButtonID);
+    console.log("Super Field Button ID: " + superFieldButtonID);
+    superFieldButton.style.backgroundColor = "yellow";
+  }
+
+  document.getElementById("gameField").style.display = "block";
+}
+
+function showInRoomUI() {
+  document.getElementById("roomCodeInput").style.display = "none";
+  document.getElementById("joinRoomBtn").style.display = "none";
+  document.getElementById("leaveRoomBtn").style.display = "inline-block";
+  document.getElementById("roomListContainer").style.display = "none";
+  document.getElementById("leaveRoomBtn").style.display = "inline-block";
+  document.getElementById("createRoomBtn").style.display = "none";
+  document.getElementById("createSuperRoomBtn").style.display = "none";
+}
+
+function showHomepageUI() {
+  document.getElementById("leaveRoomBtn").style.display = "none";
+  document.getElementById("roomCodeInput").style.display = "inline-block";
+  document.getElementById("joinRoomBtn").style.display = "inline-block";
+  document.getElementById("roomListContainer").style.display = "block";
+  document.getElementById("gameField").style.display = "none";
+  document.getElementById("createRoomBtn").style.display = "inline-block";
+  document.getElementById("createSuperRoomBtn").style.display = "inline-block";
+}
+
+function refreshRoomList() {
+  socket.send(JSON.stringify({ action: "list_rooms" }));
+}
+
+function displayRoomList(rooms) {
+  const roomListElement = document.getElementById("roomList");
+
+  if (rooms.length === 0) {
+    roomListElement.innerHTML = "<p>Keine offenen Räume verfügbar.</p>";
+    return;
+  }
+
+  let roomListHTML = "";
+  rooms.forEach((room) => {
+    roomListHTML += `
+            <div>
+                <div>
+                    <div>Raum: ${room.room_id}</div>
+                    <div>
+                        Spieler: ${room.player_count}/2 | Modus: ${room.game_mode} | Erstellt: ${room.time_created} 
+                    </div>
+                </div>
+                <button onclick="joinRoomById('${room.room_id}')">
+                    Beitreten
+                </button>
+            </div>
+        `;
+  });
+
+  roomListElement.innerHTML = roomListHTML;
+}
+
+function updateButtons() {
+  for (let row = 0; row < numRows; row++) {
+    for (let col = 0; col < numCols; col++) {
+      button = board[row][col];
+      if (button.textContent === "X") {
+        button.style.backgroundColor = "blue";
+      }
+      if (button.textContent === "O") {
+        button.style.backgroundColor = "red";
+      }
+      if (button.id === superFieldButtonID) {
+        button.style.backgroundColor = "yellow";
+      }
+    }
+  }
+}
