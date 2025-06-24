@@ -56,22 +56,41 @@ def handler(event, context):
 def generate_room_code():
     return "".join(random.choices(string.ascii_uppercase + string.digits, k=4))
 
+def generate_super_field_id(rows,cols):
+    random_row = random.randint(0, rows - 1)
+    random_col = random.randint(0, cols - 1)
+    super_field_id = f"button-{random_row}-{random_col}"
+    print("Super Field ID: " + super_field_id)
+    return super_field_id
 
 def handle_create_room(event, connection_id, api):
     try:
         body = json.loads(event.get("body", "{}"))
         player_id = body.get("player_id")
+        game_mode = body.get("game_mode")
         room_code = generate_room_code()
         print("ROOMCODE: " + room_code)
         time_created = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
+
         db.put_item(
             Item={
                 "room_id": room_code,
                 "time_created": time_created,
                 "connections": [connection_id],
-                "player_ids":[player_id]
+                "player_ids":[player_id],
+                "game_mode": game_mode
             }
         )
+
+        if game_mode == "super":
+            rows = body.get("rows")
+            cols = body.get("cols")
+            db.update_item(
+                Key={"room_id": room_code},
+                UpdateExpression="SET super_field_id = :val1",
+                ExpressionAttributeValues={":val1": generate_super_field_id(rows,cols)},
+            )
+
 
         message = {
             "action": "create_room",
@@ -106,6 +125,7 @@ def handle_join_room(event, connection_id, api):
     try:
         body = json.loads(event.get("body", "{}"))
         room_code = body.get("room_code")
+        
 
         if not room_code:
             error_message = {
@@ -150,6 +170,8 @@ def handle_join_room(event, connection_id, api):
         else:
             player_id = body.get("player_id")
             print("ID DES JOINERS:",player_id)
+            game_mode = room.get("game_mode")
+            super_field_id = room.get("super_field_id")
             new_connections = room["connections"] + [connection_id]
             new_player_ids = room["player_ids"] +[player_id]
             # https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html
@@ -171,6 +193,8 @@ def handle_join_room(event, connection_id, api):
                 "connection_id": connection_id,
                 "player_1": room["player_ids"],
                 "player_2": player_id,
+                "game_mode": game_mode,
+                "super_field_id": super_field_id,
             }
 
 
@@ -213,6 +237,7 @@ def handle_rejoin_room(event, connection_id, api):
         room_code = body.get("room_code")
         response = db.get_item(Key={"room_id": room_code})
         room = response.get("Item")
+        game_mode = room.get("game_mode")
 
         # if room doesnt exist anymore
         if not room:
@@ -249,11 +274,14 @@ def handle_rejoin_room(event, connection_id, api):
             )
 
             # message for the rejoining user
+            super_field_id = room.get("super_field_id")
             message = {
                 "action": "rejoin_room",
                 "success": True,
                 "room_code": room_code,
+                "game_mode": game_mode,
                 "message": "Successfully rejoined room",
+                "super_field_id": super_field_id,
             }
 
             api.post_to_connection(
@@ -397,6 +425,7 @@ def handle_list_rooms(event, connection_id, api):
                         "room_id": room["room_id"],
                         "time_created": room["time_created"],
                         "player_count": len(room.get("connections", [])),
+                        "game_mode": room.get("game_mode")
                     }
                 )
 
@@ -450,6 +479,7 @@ def handle_make_move(event, connection_id, api):
         room_code = body.get("room_code")
         button_id = body.get("button_id")
         player_id = body.get("player_id")
+        is_super_button = body.get("is_super_button")
 
         response = db.get_item(Key={"room_id": room_code})
         room = response.get("Item")
@@ -461,6 +491,7 @@ def handle_make_move(event, connection_id, api):
             "room_code": room_code,
             "button_id": button_id,
             "player_id": player_id,
+            "is_super_button": is_super_button
         }
 
         for connection in room["connections"]:
@@ -507,7 +538,7 @@ def handle_update_db_entry(event, connection_id, api):
         room_code = body.get("room_code")
         game_state = body.get("game_state")
         response = db.get_item(Key={"room_id": room_code})
-        room = response.get("Item")
+
 
         db.update_item(
             Key={"room_id": room_code},
@@ -542,6 +573,7 @@ def handle_update_board(event, connection_id, api):
         response = db.get_item(Key={"room_id": room_code})
         room= response.get("Item")
         game_state = room.get("game_state", {})
+        super_field_id = room.get("super_field_id")
         print(game_state)
 
         message = {
@@ -549,7 +581,8 @@ def handle_update_board(event, connection_id, api):
             "success": True,
             "message": "Updating gamestate",
             "room_code": room_code,
-            "game_state": game_state
+            "game_state": game_state,
+            "super_field_id": super_field_id
         }
         
         for connection in room["connections"]:

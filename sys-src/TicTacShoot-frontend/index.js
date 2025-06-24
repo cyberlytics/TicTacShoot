@@ -10,6 +10,9 @@ let player2 = ""; // O
 let currentPlayer = player1;
 let myTurn = false;
 let playerID = localStorage.getItem("playerID");
+let gameMode = "";
+let superFieldButtonID = "";
+let gameOver = false; 
 
 socket.onopen = () => {
   statusText.textContent = "Erfolgreich mit dem Websocket verbunden";
@@ -41,7 +44,11 @@ function test() {
 }
 
 function createRoom() {
-  socket.send(JSON.stringify({ action: "create_room", player_id: playerID }));
+  socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "normal" }));
+}
+
+function createSuperRoom() {
+  socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "super", cols: numCols, rows: numRows }));
 }
 
 function generatePlayerID() {
@@ -76,18 +83,21 @@ function leaveRoom() {
 function showInRoomUI() {
   document.getElementById("roomCodeInput").style.display = "none";
   document.getElementById("joinRoomBtn").style.display = "none";
-  document.getElementById("createRoomBtn").style.display = "none";
   document.getElementById("leaveRoomBtn").style.display = "inline-block";
   document.getElementById("roomListContainer").style.display = "none";
+  document.getElementById("leaveRoomBtn").style.display = "inline-block";
+  document.getElementById("createRoomBtn").style.display = "none";
+  document.getElementById("createSuperRoomBtn").style.display = "none";
 }
 
 function showHomepageUI() {
   document.getElementById("leaveRoomBtn").style.display = "none";
   document.getElementById("roomCodeInput").style.display = "inline-block";
   document.getElementById("joinRoomBtn").style.display = "inline-block";
-  document.getElementById("createRoomBtn").style.display = "inline-block";
   document.getElementById("roomListContainer").style.display = "block";
   document.getElementById("gameField").style.display = "none";
+  document.getElementById("createRoomBtn").style.display = "inline-block";
+  document.getElementById("createSuperRoomBtn").style.display = "inline-block";
 }
 
 function refreshRoomList() {
@@ -109,7 +119,7 @@ function displayRoomList(rooms) {
                 <div>
                     <div>Raum: ${room.room_id}</div>
                     <div>
-                        Spieler: ${room.player_count}/2 | Erstellt: ${room.time_created}
+                        Spieler: ${room.player_count}/2 | Modus: ${room.game_mode} | Erstellt: ${room.time_created} 
                     </div>
                 </div>
                 <button onclick="joinRoomById('${room.room_id}')">
@@ -122,13 +132,14 @@ function displayRoomList(rooms) {
   roomListElement.innerHTML = roomListHTML;
 }
 
-function makeMove(buttonId) {
+function makeMove(buttonId, isSuperButton) {
   socket.send(
     JSON.stringify({
       action: "make_move",
       room_code: roomCode,
       button_id: buttonId,
-      player_id: playerID
+      player_id: playerID,
+      is_super_button: isSuperButton
     })
   );
 }
@@ -220,7 +231,7 @@ function initializeBoard(rows, cols, containerId) {
       //button.textContent = "";
       button.id = `button-${i}-${j}`;
       button.className = "gameButton";
-      button.onclick = () => makeMove(button.id);
+      button.onclick = () => makeMove(button.id, false);
       button.style.margin = "4px";
 
       row.push(button);
@@ -230,6 +241,14 @@ function initializeBoard(rows, cols, containerId) {
     board.push(row);
     container.appendChild(rowDiv);
   }
+  if (gameMode === "super" && superFieldButtonID) {
+    let superFieldButton = document.getElementById(superFieldButtonID);
+    superFieldButton.onclick = () => makeMoveSuperField(superFieldButtonID);
+    console.log("Super Field Button ID: " + superFieldButtonID);
+    superFieldButton.style.backgroundColor = "yellow";
+
+  }
+
   document.getElementById("gameField").style.display = "block";
 }
 
@@ -239,7 +258,8 @@ function boardToDict(){
     player2: player2,
     rows: numRows,
     cols: numCols,
-    currentPlayer: currentPlayer
+    currentPlayer: currentPlayer,
+    gameOver:gameOver
   }
 
   for (let row = 0; row<numRows;row++){
@@ -266,6 +286,9 @@ function updateButtons(){
       }
       if (button.textContent === "O"){
         button.style.backgroundColor = "red";
+      }
+      if (button.id === superFieldButtonID) {
+        button.style.backgroundColor = "yellow";
       }
     }
   }
@@ -298,9 +321,14 @@ socket.onmessage = (event) => {
       // set players by connectionids
       player1 = message.player_1[0];
       player2 = message.player_2;
+      gameMode = message.game_mode;
       currentPlayer = player1;
       myTurn = false;
-
+      if (message.super_field_id) {
+        superFieldButtonID = message.super_field_id; 
+      } else {
+        superFieldButtonID = "";
+      }
       // update room ui
       roomCode = message.room_code;
       statusText.textContent = "Spiel des Raums: " + message.room_code + " kann starten!";
@@ -314,15 +342,25 @@ socket.onmessage = (event) => {
       console.log("Current Player: " + currentPlayer);
       console.log("Player 1: " + player1);
       console.log("Player 2: " + player2);
+      console.log("Game Mode: " + gameMode);
+      console.log("Super Field Button ID: " + superFieldButtonID);
     } else {
       statusText.textContent = message.message;
       
     }
   }
+  
   if (message.action === "rejoin_room"){
     if (message.success) {
       // update room ui
       roomCode = message.room_code;
+      gameMode = message.game_mode;
+      if (message.super_field_id) {
+        superFieldButtonID = message.super_field_id;
+      }
+      else {
+        superFieldButtonID = ""; 
+      }
       statusText.textContent = "Spiel des Raums: " + message.room_code + " kann starten!";
 
       initializeBoard(numRows, numCols, "board");
@@ -332,20 +370,25 @@ socket.onmessage = (event) => {
       localStorage.setItem("currentRoomCode", roomCode);
 
       socket.send(JSON.stringify({ action: "update_board", room_code: roomCode }));
-    }
-    else {
+    
+      console.log("Current Player: " + currentPlayer);
+      console.log("Player 1: " + player1);
+      console.log("Player 2: " + player2);
+      console.log("Game Mode: " + gameMode);
+      console.log("Super Field Button ID: " + superFieldButtonID);
+
+    }else {
       statusText.textContent = message.message;
-      if (message.action === "rejoin_room") {
-        localStorage.removeItem("currentRoomCode");
-        roomCode = "";
-        showHomepageUI();
-        refreshRoomList();
+      localStorage.removeItem("currentRoomCode");
+      roomCode = "";
+      showHomepageUI();
+      refreshRoomList();
       }
     }
-  }
+  
 
-  if (message.action === "update_board") {
-    // TODO update the js file of the rejoining user
+  
+    if (message.action === "update_board") {
     if (message.success){
       console.log("DAS BOARD WIRD UPDATED");
       gameState = message.game_state;
@@ -354,15 +397,23 @@ socket.onmessage = (event) => {
       numRows = gameState.rows;
       numCols = gameState.cols;
       currentPlayer = gameState.currentPlayer;
-      
+      gameOver = gameState.gameOver;
+  
       initializeBoard(numRows, numCols, "board");
-
+          
+      if (message.super_field_id) {
+        superFieldButtonID = message.super_field_id;
+      }
+      else {
+        superFieldButtonID = ""; 
+      }
       for (let row = 0; row<numRows;row++){
         for (let col = 0; col< numCols;col++){
           key = `button-${row}-${col}`
           board[row][col].textContent = gameState[key];
         }
       }
+      // check for win when updat
       updateCurrentPlayerDisplay(); 
       updateButtons(); 
     }
@@ -373,6 +424,7 @@ socket.onmessage = (event) => {
       statusText.textContent = message.message;
       localStorage.removeItem("currentRoomCode");
       roomCode = "";
+      superFieldButtonID = "";
       showHomepageUI();
       refreshRoomList();
     } else {
@@ -403,6 +455,10 @@ socket.onmessage = (event) => {
       return;
     }
 
+  if (gameOver){
+    return;
+  }
+
     // check if the cell is free
     button = document.getElementById(message.button_id);
     if (button.textContent != "") {
@@ -420,6 +476,27 @@ socket.onmessage = (event) => {
 
     console.log("Aktueller Spieler:", currentPlayer);
 
+    // if superbutton was pressed --> clear surrounding
+    if (message.is_super_button){
+      // remove neighboring stones
+      for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
+            // skip superfield
+            if (i === 0 && j === 0){
+                continue;
+            } 
+            let newRow = parseInt(message.button_id.split('-')[1]) + i;
+            let newCol = parseInt(message.button_id.split('-')[2]) + j;
+            let newButtonID = `button-${newRow}-${newCol}`;
+            let button = document.getElementById(newButtonID);
+            if (button) {
+                button.textContent = ""; 
+                button.style.backgroundColor = "grey";
+            }
+        }
+      }
+    }
+
     updateButtons();
     updateCurrentPlayerDisplay();
 
@@ -429,6 +506,7 @@ socket.onmessage = (event) => {
       if (result === "X") result = "Blau";
       else result = "Rot";
 
+      gameOver = true;
       console.log(result, "hat gewonnen!");
       document.getElementById("gameStatus").textContent = `${result} hat gewonnen!`;
       document.getElementById("currentPlayerDisplay").style.display = "none";
@@ -437,10 +515,12 @@ socket.onmessage = (event) => {
     // check gamestate for a draw
     let isDraw = checkDraw();
     if (isDraw) {
+      gameOver = true;
       console.log("Es gibt ein Unentschieden!");
       document.getElementById("gameStatus").textContent = "Es gibt ein Unentschieden!";
       document.getElementById("currentPlayerDisplay").style.display = "none";
     }
+    
     updateDbEntry();
   }
 };
