@@ -1,4 +1,5 @@
 function checkDraw() {
+  console.log("Checking for draw...");
   let isDraw = true;
   for (let c = 0; c < numCols; c++) {
     for (let r = 0; r < numRows; r++) {
@@ -9,64 +10,70 @@ function checkDraw() {
   }
 
   if (isDraw) {
+    console.log("Das Spiel endet unentschieden!");
     gameOver = true;
     console.log("Unentschieden!");
     document.getElementById("gameStatus").textContent = "Unentschieden";
     document.getElementById("currentPlayerDisplay").style.display = "none";
   }
-  return true;
 }
 
 function checkWin() {
+  console.log("Checking for win...");
   let result = "";
+  // Check horizontal wins
+  for (let r = 0; r < numRows; r++) {
+    for (let c = 0; c <= numCols - 3; c++) {
+      if (board[r][c].textContent === ""){
+        continue;
+      } 
+
+      if (board[r][c].textContent === board[r][c + 1].textContent && 
+          board[r][c].textContent === board[r][c + 2].textContent) {
+          result = board[r][c].textContent;
+      }
+    }
+  }
+      // Check vertical wins
   for (let c = 0; c < numCols; c++) {
-    for (let r = 0; r < numRows; r++) {
-      if (board[r][c].textContent === "") {
-        console.log("Button value: ", board[r][c].textContent);
+    for (let r = 0; r <= numRows - 3; r++) {
+       if (board[r][c].textContent === ""){
         continue;
       }
 
-      // check horizontal lines
-      if (c >= 2) {
-        if (
-          board[r][c].textContent === board[r][c - 1].textContent &&
-          board[r][c].textContent === board[r][c - 2].textContent
-        ) {
+      if (board[r][c].textContent === board[r + 1][c].textContent && 
+          board[r][c].textContent === board[r + 2][c].textContent) {
           result = board[r][c].textContent;
-        }
       }
-
-      // check for vertical lines
-      if (r >= 2) {
-        if (
-          board[r][c].textContent === board[r - 1][c].textContent &&
-          board[r][c].textContent === board[r - 2][c].textContent
-        ) {
-          result = board[r][c].textContent;
-        }
-      }
-
+    }
+  }
       // check for diagonal lines
-      if (c >= 2 && r >= 2) {
-        if (
-          board[r][c].textContent === board[r - 1][c - 1].textContent &&
-          board[r][c].textContent === board[r - 2][c - 2].textContent
-        ) {
+  for (let r = 0; r <= numRows - 3; r++) {
+    for (let c = 0; c <= numCols - 3; c++) {
+       if (board[r][c].textContent === ""){
+        continue;
+      }
+
+      if (board[r][c].textContent === board[r + 1][c + 1].textContent && 
+          board[r][c].textContent === board[r + 2][c + 2].textContent) {
           result = board[r][c].textContent;
         }
       }
+  }
+  for (let r = 0; r <= numRows - 3; r++) {
+    for (let c = 2; c < numCols; c++) {
 
-      if (c <= 2 && r >= 2) {
-        if (
-          board[r][c].textContent === board[r - 1][c + 1].textContent &&
-          board[r][c].textContent === board[r - 2][c + 2].textContent
-        ) {
+       if (board[r][c].textContent === ""){
+        continue;
+      } 
+      if (board[r][c].textContent === board[r + 1][c - 1].textContent && 
+          board[r][c].textContent === board[r + 2][c - 2].textContent) {
           result = board[r][c].textContent;
         }
       }
     }
-  }
-
+  
+  console.log("Result of win check: ", result);
   if (result != "") {
     if (result === "X") result = "Weiss";
     else result = "Rot";

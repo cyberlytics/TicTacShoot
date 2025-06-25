@@ -22,3 +22,18 @@ function boardToDict() {
   }
   return boardState;
 }
+
+function resetVariables(){
+  board = [];
+  numCols = 3;
+  numRows = 3;
+  roomCode = "";
+  player1 = ""; // X
+  player2 = ""; // O
+  currentPlayer = player1;
+  myTurn = false;
+  playerID = localStorage.getItem("playerID");
+  gameMode = "";
+  superFieldButtonID = "";
+  gameOver = false;
+}

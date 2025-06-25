@@ -68,8 +68,8 @@ def test_join_room(mock_dynamodb_table, mock_api_client):
     second_connection = "test-conn-2"
 
     event = {
-        "body": f'{{"roomCode": "{room_code}"}}',
-        "requestContext": {"connectionId": second_connection},
+        "body": f'{{"room_code": "{room_code}"}}',
+        "requestContext": {"connection_id": second_connection},
     }
 
     # Create room with first connection
@@ -82,7 +82,7 @@ def test_join_room(mock_dynamodb_table, mock_api_client):
     )
     assert result["statusCode"] == 200
 
-    response = mock_dynamodb_table.get_item(Key={"roomId": room_code})
+    response = mock_dynamodb_table.get_item(Key={"room_id": room_code})
     room = response.get("Item")
     # Check if room exists and has both connections
     assert len(room["connections"]) == 2
@@ -96,17 +96,17 @@ def test_leave_room(mock_dynamodb_table, mock_api_client):
     second_connection = "test-conn-2"
 
     create_event = {
-        "requestContext": {"routeKey": "createRoom", "connectionId": first_connection}
+        "requestContext": {"routeKey": "create_room", "connection_id": first_connection}
     }
 
     join_event = {
-        "body": f'{{"roomCode": "{room_code}"}}',
-        "requestContext": {"connectionId": second_connection},
+        "body": f'{{"room_code": "{room_code}"}}',
+        "requestContext": {"connection_id": second_connection},
     }
 
     leave_event = {
-        "body": f'{{"roomCode": "{room_code}"}}',
-        "requestContext": {"connectionId": first_connection},
+        "body": f'{{"room_code": "{room_code}"}}',
+        "requestContext": {"connection_id": first_connection},
     }
 
     # Create room with first connection
@@ -123,7 +123,7 @@ def test_leave_room(mock_dynamodb_table, mock_api_client):
     )
 
     assert result["statusCode"] == 200
-    response = mock_dynamodb_table.get_item(Key={"roomId": room_code})
+    response = mock_dynamodb_table.get_item(Key={"room_id": room_code})
     room = response.get("Item")
 
     # Check that first connection has been removed
@@ -138,8 +138,8 @@ def test_leave_room_delete_empty_room(mock_dynamodb_table, mock_api_client):
     room_code = "TEST"
     connection_id = "test-conn-1"
     event = {
-        "body": f'{{"roomCode": "{room_code}"}}',
-        "requestContext": {"connectionId": connection_id},
+        "body": f'{{"room_code": "{room_code}"}}',
+        "requestContext": {"connection_id": connection_id},
     }
 
     # Create room first
@@ -151,5 +151,5 @@ def test_leave_room_delete_empty_room(mock_dynamodb_table, mock_api_client):
     assert result["statusCode"] == 200
 
     # Check if room deleted
-    response = mock_dynamodb_table.get_item(Key={"roomId": room_code})
+    response = mock_dynamodb_table.get_item(Key={"room_id": room_code})
     assert "Item" not in response

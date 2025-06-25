@@ -38,6 +38,9 @@ function handleJoinRoom(message) {
     gameMode = message.game_mode;
     currentPlayer = player1;
     myTurn = false;
+    roomCode = message.room_code;
+    numRows = message.rows;
+    numCols = message.cols;
 
     if (message.super_field_id) {
       superFieldButtonID = message.super_field_id;
@@ -46,7 +49,6 @@ function handleJoinRoom(message) {
     }
 
     // update room ui
-    roomCode = message.room_code;
     statusText.textContent = "Spiel des Raums: " + message.room_code + " kann starten!";
 
     initializeBoard(numRows, numCols, "board");

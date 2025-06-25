@@ -27,7 +27,7 @@ function test() {
 }
 
 function createRoom() {
-  socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "normal" }));
+  socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "normal",cols:3, rows: 3 }));
 }
 
 function createSuperRoom() {
@@ -54,6 +54,8 @@ function leaveRoom() {
     socket.send(JSON.stringify({ action: "leave_room", room_code: roomCode }));
     localStorage.removeItem("currentRoomCode");
     roomCode = "";
+    resetVariables();
+    location.reload();
   }
 }
 

@@ -14,22 +14,22 @@ body {
 
 /*h1 Text: TicTacShoot*/
 h1 {
-  font-family: 'Nosifer';
-  color: #e63b28;
-  letter-spacing: 2px;
-  font-size: 5rem;
-  text-shadow: 2px 4px 6px #220000, 0 0 10px #e74c3c80;
-  margin-bottom: 30px;
-  user-select: none;
+    font-family: 'Nosifer';
+    color: #e63b28;
+    letter-spacing: 2px;
+    font-size: 5rem;
+    text-shadow: 2px 4px 6px #220000, 0 0 10px #e74c3c80;
+    margin-bottom: 30px;
+    user-select: none;
 }
     
 /*h3 Text: Offene Räume*/
 h3 {
-  color: #e63b28;
-  letter-spacing: 2px;
-  text-shadow: 2px 4px 6px #220000, 0 0 10px #e74c3c80;
-  margin-bottom: 30px;
-  user-select: none;
+    color: #e63b28;
+    letter-spacing: 2px;
+    text-shadow: 2px 4px 6px #220000, 0 0 10px #e74c3c80;
+    margin-bottom: 30px;
+    user-select: none;
 }
 
 /* Basis-Styling für Buttons */
@@ -41,6 +41,7 @@ button {
     background-color: #e63b28;
     border-radius: 12px;
 }
+
 
 #status {
     color: #e76152d7;
@@ -82,15 +83,15 @@ button {
 }
 
 .SubBody {
-  border-radius: 20px;
-  padding: 40px 32px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-  text-align: center;   
-  width: 100%;
-  max-width: 750px;
-  margin: 40px auto;
-  transition: min-height 0.2s;
-  max-height: none;
+    border-radius: 20px;
+    padding: 40px 32px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    text-align: center;   
+    width: 100%;
+    max-width: 750px;
+    margin: 40px auto;
+    transition: min-height 0.2s;
+    max-height: none;
 }
 
 .gameButton {
@@ -154,9 +155,9 @@ button {
 .room-table button {
     padding: 3px 14px;
     font-size: 1rem;
-    background: #e63b28;
+    background: #862b20d3;
     color: #fff;
-    border: none;
+    border: 1px solid rgb(255, 255, 255);
     border-radius: 6px;
     cursor: pointer;                  
     transition: background .15s;      

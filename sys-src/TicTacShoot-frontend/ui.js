@@ -36,12 +36,15 @@ function initializeBoard(rows, cols, containerId) {
     container.appendChild(rowDiv);
   }
   if (gameMode === "super" && superFieldButtonID) {
-    let superFieldButton = document.getElementById(superFieldButtonID);
-    superFieldButton.onclick = () => makeMoveSuperField(superFieldButtonID);
-    console.log("Super Field Button ID: " + superFieldButtonID);
-    superFieldButton.style.backgroundColor = "yellow";
-  }
-
+      let superFieldButton = document.getElementById(superFieldButtonID);
+      if (superFieldButton) {
+        superFieldButton.onclick = () => makeMoveSuperField(superFieldButtonID);
+        console.log("Super Field Button ID: " + superFieldButtonID);
+        superFieldButton.style.backgroundColor = "yellow";
+      } else {
+        console.log("SuperFieldButton not found with ID: " + superFieldButtonID);
+      }
+    }
   document.getElementById("gameField").style.display = "block";
 }
 
@@ -82,6 +85,7 @@ function displayRoomList(rooms) {
       <thead>
         <tr>
           <th>Raumcode</th>
+          <th>Spielmodus</th>
           <th>Spieler</th>
           <th>Erstellt</th>
           <th>Aktion</th>
@@ -93,6 +97,7 @@ function displayRoomList(rooms) {
     tableHTML += `
       <tr>
         <td>${room.room_id}</td>
+        <td>${room.game_mode}</td>
         <td>${room.player_count}/2</td>
         <td>${room.time_created}</td>
         <td>
