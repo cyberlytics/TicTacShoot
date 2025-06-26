@@ -62,6 +62,7 @@ function showInRoomUI() {
   document.getElementById("leaveRoomBtn").style.display = "inline-block";
   document.getElementById("createRoomBtn").style.display = "none";
   document.getElementById("createSuperRoomBtn").style.display = "none";
+  document.getElementById("createTicTacShootRoomBtn").style.display = "none";
 }
 
 function showHomepageUI() {
@@ -72,6 +73,7 @@ function showHomepageUI() {
   document.getElementById("gameField").style.display = "none";
   document.getElementById("createRoomBtn").style.display = "inline-block";
   document.getElementById("createSuperRoomBtn").style.display = "inline-block";
+  document.getElementById("createTicTacShootRoomBtn").style.display = "inline-block";
 }
 
 function refreshRoomList() {
