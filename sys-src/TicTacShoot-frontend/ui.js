@@ -36,15 +36,15 @@ function initializeBoard(rows, cols, containerId) {
     container.appendChild(rowDiv);
   }
   if (gameMode === "super" && superFieldButtonID) {
-      let superFieldButton = document.getElementById(superFieldButtonID);
-      if (superFieldButton) {
-        superFieldButton.onclick = () => makeMoveSuperField(superFieldButtonID);
-        console.log("Super Field Button ID: " + superFieldButtonID);
-        superFieldButton.style.backgroundColor = "yellow";
-      } else {
-        console.log("SuperFieldButton not found with ID: " + superFieldButtonID);
-      }
+    let superFieldButton = document.getElementById(superFieldButtonID);
+    if (superFieldButton) {
+      superFieldButton.onclick = () => makeMoveSuperField(superFieldButtonID);
+      console.log("Super Field Button ID: " + superFieldButtonID);
+      superFieldButton.style.backgroundColor = "yellow";
+    } else {
+      console.log("SuperFieldButton not found with ID: " + superFieldButtonID);
     }
+  }
   document.getElementById("gameField").style.display = "block";
 }
 
@@ -114,22 +114,31 @@ function displayRoomList(rooms) {
   roomListElement.innerHTML = tableHTML;
 }
 
-function updateButtons() {
+function updateButtons(pressedTraps) {
   for (let row = 0; row < numRows; row++) {
     for (let col = 0; col < numCols; col++) {
       button = board[row][col];
 
-      /*if (button.textContent === "X") {
-        button.style.backgroundColor = "blue";
+      if (button.textContent === "X") {
+        button.classList.add("x");
       }
       if (button.textContent === "O") {
-        button.style.backgroundColor = "red";
-      }*/
+        button.classList.add("o");
+      }
       if (button.id === superFieldButtonID) {
-        if (button.textContent === "") {
-          button.style.backgroundColor = "yellow";
-        }
+        //if (button.textContent === "") {
+        button.style.backgroundColor = "yellow";
+        //}
       }
     }
+  }
+  // change past traps background to purple
+  if (pressedTraps.length > 0) {
+    pressedTraps.forEach((id) => {
+      const button = document.getElementById(id);
+      if (button) {
+        button.style.backgroundColor = "purple";
+      }
+    });
   }
 }

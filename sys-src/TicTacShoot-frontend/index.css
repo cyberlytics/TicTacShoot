@@ -82,6 +82,10 @@ button {
     margin-bottom: 10px; 
 }
 
+#TicTacShootProbability {
+    color: white
+}
+
 .SubBody {
     border-radius: 20px;
     padding: 40px 32px;
