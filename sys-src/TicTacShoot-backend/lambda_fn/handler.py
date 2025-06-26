@@ -526,18 +526,19 @@ def handle_make_move(event, connection_id, api):
         # tictacshoot logic
         is_trap_button = False
         player_lost = False
-        traps_generated = 0
+        traps_pressed_counter = 0
         trap_field_id = ""  # testing
         if game_mode == "shoot":
             trap_field_id = room["trap_field_id"]
-            traps_generated = room["traps_generated"]
+            traps_pressed_counter = len(room["pressed_traps"])
 
             # check if the pressed button is a trap and if the player lost
             if trap_field_id == button_id and game_mode == "shoot":
                 is_trap_button = True
-                counter = traps_generated
+                # if there were 3 previously pressed traps probability is 4/6
+                counter = traps_pressed_counter + 1
 
-                if traps_generated > 5:
+                if counter > 5:
                     counter = 5
 
                 if random.random() < counter / 6:
@@ -552,7 +553,7 @@ def handle_make_move(event, connection_id, api):
             "player_id": player_id,
             "is_super_button": is_super_button,
             "is_trap_button": is_trap_button,
-            "traps_generated": traps_generated,
+            "traps_pressed_counter": traps_pressed_counter,
             "trap_id": trap_field_id,  # nur für testzwecke!
             "player_lost_to_trap": player_lost,
         }
@@ -668,6 +669,7 @@ def handle_update_board(event, connection_id, api):
             "super_field_id": super_field_id,
             "pressed_traps": pressed_traps,
             "conclusion": room["conclusion"],
+            "game_mode": room["game_mode"],
         }
 
         for connection in room["connections"]:

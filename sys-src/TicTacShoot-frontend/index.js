@@ -13,7 +13,7 @@ let playerID = localStorage.getItem("playerID");
 let gameMode = "";
 let superFieldButtonID = "";
 let gameOver = false;
-let probability = 0;
+let trapCounter = 1;
 
 socket.onopen = () => {
   handleOnOpen();

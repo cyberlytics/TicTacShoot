@@ -59,7 +59,7 @@ function handleJoinRoom(message) {
 
     initializeBoard(numRows, numCols, "board");
     showInRoomUI();
-    updateCurrentPlayerDisplay();
+    updateGameInfo();
     updateDbEntry();
 
     if (gameMode === "shoot") {
@@ -125,6 +125,10 @@ function handleUpdateBoard(message) {
     gameOver = gameState.gameOver;
     pressedTraps = message.pressed_traps;
     conclusion = message.conclusion;
+    gameMode = message.game_mode;
+
+    trapCounter = pressedTraps.length + 1;
+    if (trapCounter > 5) trapCounter = 5;
 
     initializeBoard(numRows, numCols, "board");
 
@@ -139,10 +143,13 @@ function handleUpdateBoard(message) {
         board[row][col].textContent = gameState[key];
       }
     }
-    updateCurrentPlayerDisplay();
+    updateGameInfo();
     updateButtons(pressedTraps);
     if (gameMode == "shoot") {
       document.getElementById("TicTacShootProbability").style.display = "block";
+      document.getElementById(
+        "TicTacShootProbability"
+      ).textContent = `Verlierwahrscheinlichkeit der Falle ${trapCounter}/6`;
     }
     // check for win when updat
     if (conclusion != "") {
@@ -220,28 +227,31 @@ function handleMakeMove(message) {
       }
     }
   }
-  // if trapbutton was pressed
-  if (message.is_trap_button) {
-    console.log("A trap was activated!");
-    console.log("Traps generated", message.traps_generated);
-    button.style.backgroundColor = "purple";
+  // tictacshoot handling
+  if (gameMode === "shoot") {
+    trapCounter = message.traps_pressed_counter + 1;
 
-    let counter = message.traps_generated;
-    if (counter > 5) {
-      counter = 5;
-    }
+    // if trapbutton was pressed
+    if (message.is_trap_button) {
+      trapCounter++;
+      if (trapCounter > 5) {
+        trapCounter = 5;
+      }
+      console.log("A trap was activated!");
+      console.log("Traps pressed", trapCounter);
+      button.style.backgroundColor = "purple";
 
-    if (message.player_lost_to_trap) {
-      // reverse result --> if x triggered the trap and got unlucky o wins
-      if (button.textContent === "X") result = "O";
-      else result = "X";
-      concludeGame(result);
+      if (message.player_lost_to_trap) {
+        // reverse result --> if x triggered the trap and got unlucky o wins
+        if (button.textContent === "X") result = "O";
+        else result = "X";
+        concludeGame(result);
+      }
     }
-    document.getElementById("TicTacShootProbability").textContent = `Verlierwahrscheinlichkeit der Falle ${counter}/6`;
   }
 
   updateButtons([]);
-  updateCurrentPlayerDisplay();
+  updateGameInfo();
 
   // check game conclusion
   checkWin();

@@ -1,10 +1,16 @@
-function updateCurrentPlayerDisplay() {
+function updateGameInfo() {
   currentPlayerDisplay = document.getElementById("currentPlayerDisplay");
 
   if (currentPlayer === player1) {
     currentPlayerDisplay.textContent = "Weiss ist dran!";
   } else {
     currentPlayerDisplay.textContent = "Rot ist dran!";
+  }
+
+  if (gameMode === "shoot") {
+    document.getElementById(
+      "TicTacShootProbability"
+    ).textContent = `Verlierwahrscheinlichkeit der Falle ${trapCounter}/6`;
   }
 }
 
