@@ -89,12 +89,18 @@ function concludeGame(result) {
     console.log("Unentschieden!");
     document.getElementById("gameStatus").textContent = "Unentschieden";
   } else {
-    winnerMessage = "";
-
-    if (result === "X") winnerMessage = "Weiss";
-    else winnerMessage = "Rot";
+    let winnerMessage = "";
+    let winnerTextColor = "";
+    if (result === "X") {
+      winnerMessage = "Weiss";
+      winnerTextColor = "white-player";
+    }else{
+      winnerMessage = "Rot";
+      winnerTextColor = "red-player";
+    } 
 
     console.log(winnerMessage, "hat gewonnen!");
+    document.getElementById("gameStatus").className = winnerTextColor; 
     document.getElementById("gameStatus").textContent = `${winnerMessage} hat gewonnen`;
   }
   document.getElementById("currentPlayerDisplay").style.display = "none";

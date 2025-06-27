@@ -1,11 +1,32 @@
 function updateGameInfo() {
-  currentPlayerDisplay = document.getElementById("currentPlayerDisplay");
+  const currentPlayerDisplay = document.getElementById("currentPlayerDisplay");
 
-  if (currentPlayer === player1) {
-    currentPlayerDisplay.textContent = "Weiss ist dran!";
-  } else {
-    currentPlayerDisplay.textContent = "Rot ist dran!";
+  let playerColor = "";
+  let playerSymbol = "";
+  let playerColorClass = "";
+
+  if (playerID === player1) {
+    playerColor = "Weiss";
+    playerSymbol = "X";
+    playerColorClass = "white-player";
+  } else if (playerID === player2) {
+    playerColor = "Rot";
+    playerSymbol = "O";
+    playerColorClass = "red-player";
   }
+
+  let currentPlayerText = "";
+  if (currentPlayer === player1) {
+    currentPlayerText = "Weiss ist dran!";
+  } else if (currentPlayer === player2) {
+    currentPlayerText = "Rot ist dran!";
+  }
+
+  currentPlayerDisplay.innerHTML = `<div id="playerColorText" class = ${playerColorClass}>
+                                        <strong>Du bist Spieler ${playerColor} (${playerSymbol})</strong>
+                                    </div>
+                                    <br><br>${currentPlayerText}`;
+
 
   if (gameMode === "shoot") {
     document.getElementById(
@@ -52,6 +73,7 @@ function initializeBoard(rows, cols, containerId) {
     }
   }
   document.getElementById("gameField").style.display = "block";
+  updateGameInfo();
 }
 
 function showInRoomUI() {
