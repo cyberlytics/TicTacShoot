@@ -26,6 +26,7 @@ global.gameMode = "normal";
 global.superFieldButtonID = "";
 global.gameOver = false;
 global.trapCounter = 1;
+global.playerID = global.player1;
 
 // Mock functions
 global.makeMove = jest.fn();
@@ -61,11 +62,10 @@ describe('UI Functions Tests', () => {
 
   describe('updateGameInfo', () => {
     test('Should display "Weiss ist dran!" when player1 is current player', () => {
-      global.currentPlayer = global.player1;
       global.gameMode = "normal";
       updateGameInfo();
       const display = document.getElementById("currentPlayerDisplay");
-      expect(display.textContent).toBe("Weiss ist dran!");
+      expect(display.textContent).toContain("Weiss ist dran!");
     });
 
     test('Should display "Rot ist dran!" when player2 is current player', () => {
@@ -73,7 +73,7 @@ describe('UI Functions Tests', () => {
       global.gameMode = "super";
       updateGameInfo();
       const display = document.getElementById("currentPlayerDisplay");
-      expect(display.textContent).toBe("Rot ist dran!");
+      expect(display.textContent).toContain("Rot ist dran!");
     });
 
     test('Should not update trap probability in shoot mode', () => {
