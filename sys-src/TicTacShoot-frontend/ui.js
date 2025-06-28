@@ -1,10 +1,40 @@
-function updateCurrentPlayerDisplay() {
-  currentPlayerDisplay = document.getElementById("currentPlayerDisplay");
+function updateGameInfo() {
+  const currentPlayerDisplay = document.getElementById("currentPlayerDisplay");
 
+  let playerColor = "";
+  let playerSymbol = "";
+  let playerColorClass = "";
+
+  if (playerID === player1) {
+    playerColor = "Weiss";
+    playerSymbol = "X";
+    playerColorClass = "white-player";
+  } else if (playerID === player2) {
+    playerColor = "Rot";
+    playerSymbol = "O";
+    playerColorClass = "red-player";
+  }
+
+  let currentPlayerText = "";
   if (currentPlayer === player1) {
-    currentPlayerDisplay.textContent = "Weiss ist dran!";
-  } else {
-    currentPlayerDisplay.textContent = "Rot ist dran!";
+    currentPlayerText = "Weiss ist dran!";
+  } else if (currentPlayer === player2) {
+    currentPlayerText = "Rot ist dran!";
+  }
+
+  currentPlayerDisplay.innerHTML = `<div id="playerColorText" class = ${playerColorClass}>
+                                        <strong>Du bist Spieler ${playerColor} (${playerSymbol})</strong>
+                                    </div>
+                                    <br><br>${currentPlayerText}`;
+
+
+  if (gameMode === "shoot") {
+    if (trapCounter > 5) {
+      trapCounter = 5;
+    }
+    document.getElementById(
+      "TicTacShootProbability"
+    ).textContent = `Verlierwahrscheinlichkeit der Falle ${trapCounter}/6`;
   }
 }
 
@@ -37,12 +67,16 @@ function initializeBoard(rows, cols, containerId) {
   }
   if (gameMode === "super" && superFieldButtonID) {
     let superFieldButton = document.getElementById(superFieldButtonID);
-    superFieldButton.onclick = () => makeMoveSuperField(superFieldButtonID);
-    console.log("Super Field Button ID: " + superFieldButtonID);
-    superFieldButton.style.backgroundColor = "yellow";
+    if (superFieldButton) {
+      superFieldButton.onclick = () => makeMoveSuperField(superFieldButtonID);
+      console.log("Super Field Button ID: " + superFieldButtonID);
+      superFieldButton.style.backgroundColor = "yellow";
+    } else {
+      console.log("SuperFieldButton not found with ID: " + superFieldButtonID);
+    }
   }
-
   document.getElementById("gameField").style.display = "block";
+  updateGameInfo();
 }
 
 function showInRoomUI() {
@@ -50,9 +84,9 @@ function showInRoomUI() {
   document.getElementById("joinRoomBtn").style.display = "none";
   document.getElementById("leaveRoomBtn").style.display = "inline-block";
   document.getElementById("roomListContainer").style.display = "none";
-  document.getElementById("leaveRoomBtn").style.display = "inline-block";
   document.getElementById("createRoomBtn").style.display = "none";
   document.getElementById("createSuperRoomBtn").style.display = "none";
+  document.getElementById("createTicTacShootRoomBtn").style.display = "none";
 }
 
 function showHomepageUI() {
@@ -63,6 +97,7 @@ function showHomepageUI() {
   document.getElementById("gameField").style.display = "none";
   document.getElementById("createRoomBtn").style.display = "inline-block";
   document.getElementById("createSuperRoomBtn").style.display = "inline-block";
+  document.getElementById("createTicTacShootRoomBtn").style.display = "inline-block";
 }
 
 function refreshRoomList() {
@@ -82,6 +117,7 @@ function displayRoomList(rooms) {
       <thead>
         <tr>
           <th>Raumcode</th>
+          <th>Spielmodus</th>
           <th>Spieler</th>
           <th>Erstellt</th>
           <th>Aktion</th>
@@ -93,6 +129,7 @@ function displayRoomList(rooms) {
     tableHTML += `
       <tr>
         <td>${room.room_id}</td>
+        <td>${room.game_mode}</td>
         <td>${room.player_count}/2</td>
         <td>${room.time_created}</td>
         <td>
@@ -109,22 +146,48 @@ function displayRoomList(rooms) {
   roomListElement.innerHTML = tableHTML;
 }
 
-function updateButtons() {
+function updateButtons(pressedTraps) {
   for (let row = 0; row < numRows; row++) {
     for (let col = 0; col < numCols; col++) {
       button = board[row][col];
 
-      /*if (button.textContent === "X") {
-        button.style.backgroundColor = "blue";
+      if (button.textContent === "X") {
+        button.classList.add("x");
       }
       if (button.textContent === "O") {
-        button.style.backgroundColor = "red";
-      }*/
+        button.classList.add("o");
+      }
       if (button.id === superFieldButtonID) {
-        if (button.textContent === "") {
-          button.style.backgroundColor = "yellow";
-        }
+        //if (button.textContent === "") {
+        button.style.backgroundColor = "yellow";
+        //}
       }
     }
   }
+  // change past traps background to purple
+  if (pressedTraps.length > 0) {
+    pressedTraps.forEach((id) => {
+      const button = document.getElementById(id);
+      if (button) {
+        button.style.backgroundColor = "purple";
+      }
+    });
+  }
+}
+
+
+
+
+
+// Setup for ui.test.js
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    updateGameInfo,
+    initializeBoard,
+    showInRoomUI,
+    showHomepageUI,
+    refreshRoomList,
+    displayRoomList,
+    updateButtons,
+  };
 }

@@ -20,13 +20,16 @@
                 <p id="gameStatus"></p>
                 <p id="currentPlayerDisplay"></p>
                 <div id="board"></div>
+                <p id="TicTacShootProbability" style="display: none"></p>
             </div>
 
             <input type="text" id="roomCodeInput" placeholder="ROOMCODE" />
-            <input type="button" class="btn" id= "joinRoomBtn" value="RAUM BEITRETEN" onclick="joinRoom()">
-            <input type="button" class="btn" id= "createRoomBtn" value="RAUM ERSTELLEN" onclick="createRoom()">
-            <input type="button" class="btn" id= "createSuperRoomBtn" value="SUPER RAUM ERSTELLEN" onclick="createSuperRoom()">
-            <input type="button" class="btn" id="leaveRoomBtn" value="RAUM VERLASSEN" onclick="leaveRoom()" style="display: none;">
+            <button id= "joinRoomBtn" onclick="joinRoom()"> RAUM BEITRETEN </button>
+            <br>
+            <button id= "createRoomBtn"onclick="createRoom()"> RAUM ERSTELLEN </button>
+            <button id= "createSuperRoomBtn" onclick="createSuperRoom()"> SUPER RAUM ERSTELLEN </button>
+            <button id= "createTicTacShootRoomBtn" onclick="createTicTacShootRoom()"> TICTACSHOOT RAUM ERSTELLEN </button>
+            <button id="leaveRoomBtn" onclick="leaveRoom()" style="display: none;"> RAUM VERLASSEN </button>
             
 
             <div id="roomListContainer" style="display: block;">

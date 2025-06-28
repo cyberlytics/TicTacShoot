@@ -38,6 +38,9 @@ function handleJoinRoom(message) {
     gameMode = message.game_mode;
     currentPlayer = player1;
     myTurn = false;
+    roomCode = message.room_code;
+    numRows = message.rows;
+    numCols = message.cols;
 
     if (message.super_field_id) {
       superFieldButtonID = message.super_field_id;
@@ -45,13 +48,23 @@ function handleJoinRoom(message) {
       superFieldButtonID = "";
     }
 
+    if (message.trap_field_id) {
+      trapFieldId = message.trap_field_id;
+    } else {
+      trapFieldId = "";
+    }
+
     // update room ui
-    roomCode = message.room_code;
     statusText.textContent = "Spiel des Raums: " + message.room_code + " kann starten!";
 
     initializeBoard(numRows, numCols, "board");
     showInRoomUI();
-    updateCurrentPlayerDisplay();
+    updateGameInfo();
+    updateDbEntry();
+
+    if (gameMode === "shoot") {
+      document.getElementById("TicTacShootProbability").style.display = "block";
+    }
 
     localStorage.setItem("currentRoomCode", roomCode);
 
@@ -60,6 +73,7 @@ function handleJoinRoom(message) {
     console.log("Player 2: " + player2);
     console.log("Game Mode: " + gameMode);
     console.log("Super Field Button ID: " + superFieldButtonID);
+    console.log("Trap button id: " + trapFieldId);
   } else {
     statusText.textContent = message.message;
   }
@@ -109,6 +123,12 @@ function handleUpdateBoard(message) {
     numCols = gameState.cols;
     currentPlayer = gameState.currentPlayer;
     gameOver = gameState.gameOver;
+    pressedTraps = message.pressed_traps;
+    conclusion = message.conclusion;
+    gameMode = message.game_mode;
+
+    trapCounter = pressedTraps.length + 1;
+    if (trapCounter > 5) trapCounter = 5;
 
     initializeBoard(numRows, numCols, "board");
 
@@ -123,11 +143,20 @@ function handleUpdateBoard(message) {
         board[row][col].textContent = gameState[key];
       }
     }
+    updateGameInfo();
+    updateButtons(pressedTraps);
+    if (gameMode == "shoot") {
+      document.getElementById("TicTacShootProbability").style.display = "block";
+      document.getElementById(
+        "TicTacShootProbability"
+      ).textContent = `Verlierwahrscheinlichkeit der Falle ${trapCounter}/6`;
+    }
     // check for win when updat
-    checkWin();
-    checkDraw();
-    updateCurrentPlayerDisplay();
-    updateButtons();
+    if (conclusion != "") {
+      concludeGame(conclusion);
+    }
+    //checkWin();
+    //checkDraw();
   }
 }
 
@@ -168,18 +197,16 @@ function handleMakeMove(message) {
   // place stone and change player
   if (currentPlayer == player1) {
     button.textContent = "X";
-    button.classList.add("x");
     currentPlayer = player2;
   } else {
     button.textContent = "O";
-    button.classList.add("o");
     currentPlayer = player1;
   }
 
   console.log("Aktueller Spieler:", currentPlayer);
 
   // if superbutton was pressed --> clear surrounding
-  if (message.is_super_button) {
+  if (button.id === superFieldButtonID) {
     // remove neighboring stones
     for (let i = -1; i <= 1; i++) {
       for (let j = -1; j <= 1; j++) {
@@ -200,9 +227,28 @@ function handleMakeMove(message) {
       }
     }
   }
+  // tictacshoot handling
+  if (gameMode === "shoot") {
+    trapCounter = message.traps_pressed_counter + 1;
 
-  updateButtons();
-  updateCurrentPlayerDisplay();
+    // if trapbutton was pressed
+    if (message.is_trap_button) {
+      trapCounter++;
+      console.log("A trap was activated!");
+      console.log("Traps pressed", trapCounter);
+      button.style.backgroundColor = "purple";
+
+      if (message.player_lost_to_trap) {
+        // reverse result --> if x triggered the trap and got unlucky o wins
+        if (button.textContent === "X") result = "O";
+        else result = "X";
+        concludeGame(result);
+      }
+    }
+  }
+
+  updateButtons([]);
+  updateGameInfo();
 
   // check game conclusion
   checkWin();

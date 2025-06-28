@@ -3,6 +3,7 @@ import json
 import os
 import random
 import string
+import re
 from datetime import datetime
 from decimal import Decimal
 
@@ -43,12 +44,15 @@ def handler(event, context):
 
     if route_key == "make_move":
         return handle_make_move(event, connection_id, api)
-    
+
     if route_key == "update_db_entry":
         return handle_update_db_entry(event, connection_id, api)
-    
+
     if route_key == "update_board":
         return handle_update_board(event, connection_id, api)
+
+    if route_key == "game_concluded":
+        return handle_game_concluded(event, connection_id, api)
 
     return {"statusCode": 400, "body": "Unknown route"}
 
@@ -56,18 +60,92 @@ def handler(event, context):
 def generate_room_code():
     return "".join(random.choices(string.ascii_uppercase + string.digits, k=4))
 
-def generate_super_field_id(rows,cols):
+
+def generate_super_field_id(rows, cols):
     random_row = random.randint(0, rows - 1)
     random_col = random.randint(0, cols - 1)
     super_field_id = f"button-{random_row}-{random_col}"
     print("Super Field ID: " + super_field_id)
     return super_field_id
 
+
+def check_if_field_empty(room, row, col):
+    pass
+
+
+def get_all_empty_buttons(room):
+    # for regex check full string https://stackoverflow.com/questions/45244813/how-can-i-make-a-regex-match-the-entire-string/52018292
+    button_pattern = re.compile(r"button-\d+-\d+")
+    game_state = room["game_state"]
+
+    # create list with all empty buttons
+    empty_buttons = []
+    for key, value in game_state.items():
+        if not button_pattern.fullmatch(key):
+            continue
+        if value == "":
+            empty_buttons.append(key)
+
+    return empty_buttons
+
+
+def generate_trap_field_id(room_code, game_start):
+    response = db.get_item(Key={"room_id": room_code})
+    room = response.get("Item")
+
+    trap_field_id = ""
+    # pick random field on game start
+    if game_start:
+        rows = room["rows"]
+        cols = room["cols"]
+
+        random_row = random.randint(0, rows - 1)
+        random_col = random.randint(0, cols - 1)
+        trap_field_id = f"button-{random_row}-{random_col}"
+
+        # create entry traps_generated in databank
+        db.update_item(
+            Key={"room_id": room_code},
+            UpdateExpression="SET traps_generated = :val1",
+            ExpressionAttributeValues={":val1": 1},
+        )
+        db.update_item(
+            Key={"room_id": room_code},
+            UpdateExpression="SET pressed_traps = :val1",
+            ExpressionAttributeValues={":val1": []},
+        )
+
+    else:
+        # pick random free cell
+        # needs gamestate hence only after a button has been pressed once
+        empty_buttons = get_all_empty_buttons(room)
+        if empty_buttons:
+            trap_field_id = random.choice(empty_buttons)
+            counter = room["traps_generated"] + 1
+
+            # increase traps generated counter by 1
+            db.update_item(
+                Key={"room_id": room_code},
+                UpdateExpression="SET traps_generated = :val1",
+                ExpressionAttributeValues={":val1": counter},
+            )
+
+    if trap_field_id != "":
+        print(f"Trap field id: {trap_field_id}")
+        db.update_item(
+            Key={"room_id": room_code},
+            UpdateExpression="SET trap_field_id = :val1",
+            ExpressionAttributeValues={":val1": trap_field_id},
+        )
+
+
 def handle_create_room(event, connection_id, api):
     try:
         body = json.loads(event.get("body", "{}"))
         player_id = body.get("player_id")
         game_mode = body.get("game_mode")
+        rows = body.get("rows")
+        cols = body.get("cols")
         room_code = generate_room_code()
         print("ROOMCODE: " + room_code)
         time_created = datetime.now().strftime("%m/%d/%Y, %H:%M:%S")
@@ -77,20 +155,25 @@ def handle_create_room(event, connection_id, api):
                 "room_id": room_code,
                 "time_created": time_created,
                 "connections": [connection_id],
-                "player_ids":[player_id],
-                "game_mode": game_mode
+                "player_ids": [player_id],
+                "game_mode": game_mode,
+                "rows": rows,
+                "cols": cols,
+                "conclusion": "",
             }
         )
 
         if game_mode == "super":
-            rows = body.get("rows")
-            cols = body.get("cols")
             db.update_item(
                 Key={"room_id": room_code},
                 UpdateExpression="SET super_field_id = :val1",
-                ExpressionAttributeValues={":val1": generate_super_field_id(rows,cols)},
+                ExpressionAttributeValues={
+                    ":val1": generate_super_field_id(rows, cols)
+                },
             )
 
+        if game_mode == "shoot":
+            generate_trap_field_id(room_code, True)
 
         message = {
             "action": "create_room",
@@ -98,9 +181,7 @@ def handle_create_room(event, connection_id, api):
             "connection_id": connection_id,
         }
 
-        api.post_to_connection(
-            ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
-        )
+        send_message(connection_id, api, message)
 
         print("creating room")
         return {"statusCode": 200}
@@ -112,10 +193,7 @@ def handle_create_room(event, connection_id, api):
                 "action": "error_creating_room",
                 "message": "Fehler beim Erstellen des Raums",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(error_message).encode("utf-8"),
-            )
+            send_message(connection_id, api, error_message)
         except:
             pass
         return {"statusCode": 500}
@@ -125,7 +203,6 @@ def handle_join_room(event, connection_id, api):
     try:
         body = json.loads(event.get("body", "{}"))
         room_code = body.get("room_code")
-        
 
         if not room_code:
             error_message = {
@@ -133,10 +210,7 @@ def handle_join_room(event, connection_id, api):
                 "success": False,
                 "message": "No room code provided",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(error_message).encode("utf-8"),
-            )
+            send_message(connection_id, api, error_message)
             return {"statusCode": 400}
 
         response = db.get_item(Key={"room_id": room_code})
@@ -169,11 +243,12 @@ def handle_join_room(event, connection_id, api):
 
         else:
             player_id = body.get("player_id")
-            print("ID DES JOINERS:",player_id)
+            print("ID DES JOINERS:", player_id)
             game_mode = room.get("game_mode")
             super_field_id = room.get("super_field_id")
+            trap_field_id = room.get("trap_field_id")
             new_connections = room["connections"] + [connection_id]
-            new_player_ids = room["player_ids"] +[player_id]
+            new_player_ids = room["player_ids"] + [player_id]
             # https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateItem.html
             # update databank entry for that roomCode
             db.update_item(
@@ -181,10 +256,10 @@ def handle_join_room(event, connection_id, api):
                 UpdateExpression="SET connections = :connections, player_ids = :player_ids",
                 ExpressionAttributeValues={
                     ":connections": new_connections,
-                    ":player_ids": new_player_ids
+                    ":player_ids": new_player_ids,
                 },
             )
-            
+
             message = {
                 "action": "join_room",
                 "success": True,
@@ -195,22 +270,19 @@ def handle_join_room(event, connection_id, api):
                 "player_2": player_id,
                 "game_mode": game_mode,
                 "super_field_id": super_field_id,
+                "trap_field_id": trap_field_id,  # nur zum test um zu sehen wo die trap ist! später weg
+                "rows": room["rows"],
+                "cols": room["cols"],
             }
-
 
         # if the user successfully joined a room --> notify all connections
         if message["success"]:
             for connection in new_connections:
-
-                api.post_to_connection(
-                    ConnectionId=connection, Data=json.dumps(message).encode("utf-8")
-                )
+                send_message(connection, api, message)
 
         # only notify the user trying to join if there is an error
         else:
-            api.post_to_connection(
-                ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
-            )
+            send_message(connection_id, api, message)
 
         return {"statusCode": 200}
 
@@ -222,10 +294,7 @@ def handle_join_room(event, connection_id, api):
                 "success": False,
                 "message": "Error joining room",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(error_message).encode("utf-8"),
-            )
+            send_message(connection_id, api, error_message)
         except:
             pass
         return {"statusCode": 500}
@@ -246,9 +315,7 @@ def handle_rejoin_room(event, connection_id, api):
                 "success": False,
                 "message": "Room no longer exists",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
-            )
+            send_message(connection_id, api, message)
             return {"statusCode": 200}
 
         # check for dead connection ids by pinging them
@@ -283,10 +350,7 @@ def handle_rejoin_room(event, connection_id, api):
                 "message": "Successfully rejoined room",
                 "super_field_id": super_field_id,
             }
-
-            api.post_to_connection(
-                ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
-            )
+            send_message(connection_id, api, message)
 
             # message for other connections in room
             message = {
@@ -299,10 +363,7 @@ def handle_rejoin_room(event, connection_id, api):
             for connection in active_connections:
                 if connection != connection_id:
                     try:
-                        api.post_to_connection(
-                            ConnectionId=connection,
-                            Data=json.dumps(message).encode("utf-8"),
-                        )
+                        send_message(connection, api, message)
                     except:
                         pass
         else:
@@ -312,9 +373,7 @@ def handle_rejoin_room(event, connection_id, api):
                 "success": False,
                 "message": "Room is full",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id, Data=json.dumps(message).encode("utf-8")
-            )
+            send_message(connection_id, api, message)
 
         return {"statusCode": 200}
 
@@ -326,10 +385,7 @@ def handle_rejoin_room(event, connection_id, api):
                 "success": False,
                 "message": "Error rejoining room",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(error_message).encode("utf-8"),
-            )
+            send_message(connection_id, api, error_message)
         except:
             pass
         return {"statusCode": 500}
@@ -353,10 +409,7 @@ def handle_leave_room(event, connection_id, api):
                 "success": True,
                 "message": "Du hast den Raum verlassen. Keine Spieler mehr im Raum, Raum wurde gelöscht!",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(message).encode("utf-8"),
-            )
+            send_message(connection_id, api, message)
         else:
             # update room in db with remaining connections
             db.update_item(
@@ -371,10 +424,7 @@ def handle_leave_room(event, connection_id, api):
                 "success": True,
                 "message": "Du hast den Raum verlassen.",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(leave_message).encode("utf-8"),
-            )
+            send_message(connection_id, api, leave_message)
 
             # notify remaining users
             player_left_message = {
@@ -383,12 +433,10 @@ def handle_leave_room(event, connection_id, api):
                 "room_code": room_code,
             }
 
-            for connections in new_connections:
+            for connection in new_connections:
                 try:
-                    api.post_to_connection(
-                        ConnectionId=connections,
-                        Data=json.dumps(player_left_message).encode("utf-8"),
-                    )
+                    send_message(connection, api, player_left_message)
+
                 except:
                     pass
 
@@ -402,10 +450,8 @@ def handle_leave_room(event, connection_id, api):
                 "success": False,
                 "message": "Fehler beim Verlassen des Raums",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(error_message).encode("utf-8"),
-            )
+            send_message(connection_id, api, error_message)
+
         except:
             pass
         return {"statusCode": 500}
@@ -419,22 +465,26 @@ def handle_list_rooms(event, connection_id, api):
 
         open_rooms = []
         for room in rooms:
+            # skip room if any of the values dont exist
+            if not room.get("room_id") or not room.get("time_created"):
+                continue
+
+            if not room.get("connections") or not room.get("game_mode"):
+                continue
+
             if len(room.get("connections", [])) < 2:
                 open_rooms.append(
                     {
                         "room_id": room["room_id"],
                         "time_created": room["time_created"],
                         "player_count": len(room.get("connections", [])),
-                        "game_mode": room.get("game_mode")
+                        "game_mode": room.get("game_mode"),
                     }
                 )
 
         message = {"action": "list_rooms", "rooms": open_rooms}
 
-        api.post_to_connection(
-            ConnectionId=connection_id,
-            Data=json.dumps(message).encode("utf-8"),
-        )
+        send_message(connection_id, api, message)
 
         return {"statusCode": 200}
 
@@ -446,10 +496,8 @@ def handle_list_rooms(event, connection_id, api):
                 "success": False,
                 "message": "Fehler beim Laden der Raumliste",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(error_message).encode("utf-8"),
-            )
+            send_message(connection_id, api, error_message)
+
         except:
             pass
         return {"statusCode": 500}
@@ -460,10 +508,7 @@ def handle_test(event, connection_id, api):
 
     message = {"action": "test", "data": "Testnachricht"}
     try:
-        api.post_to_connection(
-            ConnectionId=connection_id,
-            Data=json.dumps(message).encode("utf-8"),
-        )
+        send_message(connection_id, api, message)
         print("Nachricht erfolgreich gesendet")
         return {"statusCode": 200}
 
@@ -483,6 +528,28 @@ def handle_make_move(event, connection_id, api):
 
         response = db.get_item(Key={"room_id": room_code})
         room = response.get("Item")
+        game_mode = room["game_mode"]
+
+        # tictacshoot logic
+        is_trap_button = False
+        player_lost = False
+        traps_pressed_counter = 0
+        trap_field_id = ""  # testing
+        if game_mode == "shoot":
+            trap_field_id = room["trap_field_id"]
+            traps_pressed_counter = len(room["pressed_traps"])
+
+            # check if the pressed button is a trap and if the player lost
+            if trap_field_id == button_id and game_mode == "shoot":
+                is_trap_button = True
+                # if there were 3 previously pressed traps probability is 4/6
+                counter = traps_pressed_counter + 1
+
+                if counter > 5:
+                    counter = 5
+
+                if random.random() < counter / 6:
+                    player_lost = True
 
         message = {
             "action": "make_move",
@@ -491,14 +558,19 @@ def handle_make_move(event, connection_id, api):
             "room_code": room_code,
             "button_id": button_id,
             "player_id": player_id,
-            "is_super_button": is_super_button
+            "is_super_button": is_super_button,
+            "is_trap_button": is_trap_button,
+            "traps_pressed_counter": traps_pressed_counter,
+            "trap_id": trap_field_id,  # nur für testzwecke!
+            "player_lost_to_trap": player_lost,
         }
 
         for connection in room["connections"]:
-            api.post_to_connection(
-                ConnectionId=connection,
-                Data=json.dumps(message).encode("utf-8"),
-            )
+            send_message(connection, api, message)
+
+        # if the trap field was pressed, generate new field id and track trap field count
+        # if is_trap_button:
+        #    generate_trap_field_id(room_code, False)
 
         return {"statusCode": 200}
 
@@ -513,16 +585,14 @@ def handle_make_move(event, connection_id, api):
                 "room_code": room_code,
                 "button_id": button_id,
             }
+            send_message(connection_id, api, error_message)
 
-            api.post_to_connection(
-                ConnectionId=connection_id,
-                Data=json.dumps(error_message).encode("utf-8"),
-            )
         except Exception as ex:
-             print(f"Fehler beim test button des Raums: {str(ex)}")
+            print(f"Fehler beim test button des Raums: {str(ex)}")
 
         return {"statusCode": 500}
-    
+
+
 # Custom JSON encoder for Decimal types
 def decimal_default(obj):
     """JSON serializer for objects not serializable by default json code"""
@@ -533,18 +603,33 @@ def decimal_default(obj):
 def handle_update_db_entry(event, connection_id, api):
     try:
 
-        
         body = json.loads(event.get("body", "{}"))
         room_code = body.get("room_code")
         game_state = body.get("game_state")
         response = db.get_item(Key={"room_id": room_code})
-
+        room = response.get("Item")
 
         db.update_item(
             Key={"room_id": room_code},
             UpdateExpression="SET game_state = :val1",
             ExpressionAttributeValues={":val1": game_state},
         )
+
+        if room["game_mode"] == "shoot":
+            print("The room is shoot in update db entry")
+            # check if trap button was pressed
+            trap_field_id = room["trap_field_id"]
+            print("Trap field id is:", trap_field_id)
+            trap_value = game_state[trap_field_id]
+            if trap_value != "":
+                # add trap_field to pressed_trap_fields --> important for reload
+                new_pressed_traps = room["pressed_traps"] + [trap_field_id]
+                db.update_item(
+                    Key={"room_id": room_code},
+                    UpdateExpression="SET pressed_traps = :val1",
+                    ExpressionAttributeValues={":val1": new_pressed_traps},
+                )
+                generate_trap_field_id(room_code, False)
 
         print(f"Updated game state for room {room_code}: {game_state}")
 
@@ -558,22 +643,28 @@ def handle_update_db_entry(event, connection_id, api):
                 "success": False,
                 "message": "Error updating database entry",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id, Data=json.dumps(error_message).encode("utf-8")
-            )
+
+            send_message(connection_id, api, error_message)
+
             return {"statusCode": 500}
-    
+
         except Exception as ex:
             print(str(ex))
+
 
 def handle_update_board(event, connection_id, api):
     try:
         body = json.loads(event.get("body", "{}"))
         room_code = body.get("room_code")
         response = db.get_item(Key={"room_id": room_code})
-        room= response.get("Item")
+        room = response.get("Item")
         game_state = room.get("game_state", {})
         super_field_id = room.get("super_field_id")
+
+        pressed_traps = []
+        if room["game_mode"] == "shoot":
+            pressed_traps = room["pressed_traps"]
+
         print(game_state)
 
         message = {
@@ -582,35 +673,62 @@ def handle_update_board(event, connection_id, api):
             "message": "Updating gamestate",
             "room_code": room_code,
             "game_state": game_state,
-            "super_field_id": super_field_id
+            "super_field_id": super_field_id,
+            "pressed_traps": pressed_traps,
+            "conclusion": room["conclusion"],
+            "game_mode": room["game_mode"],
         }
-        
-        for connection in room["connections"]:
-                api.post_to_connection(
-                    ConnectionId=connection,
-                    Data=json.dumps(message, default=decimal_default).encode("utf-8"),
-                )
 
-        return{"statusCode": 200}
-    
+        for connection in room["connections"]:
+            send_message(connection, api, message)
+
+        return {"statusCode": 200}
+
     except Exception as e:
-        try: 
+        try:
             print(f"Error updating board: {str(e)}")
             error_message = {
                 "action": "update_board",
                 "success": False,
                 "message": "Error updating board",
             }
-            api.post_to_connection(
-                ConnectionId=connection_id, Data=json.dumps(error_message).encode("utf-8")
-            )
+            send_message(connection_id, api, error_message)
+
             return {"statusCode": 500}
-    
+
         except Exception as ex:
-                print(str(ex))
+            print(str(ex))
+
 
 def send_message(con_id, api, message):
     api.post_to_connection(
         ConnectionId=con_id,
-        Data=json.dumps(message).encode("utf-8"),
+        Data=json.dumps(message, default=decimal_default).encode("utf-8"),
     )
+
+
+def player_lost_to_trap(room):
+    traps_generated = room["traps_generated"]
+    if traps_generated > 5:
+        traps_generated = 5
+
+    if random.randint(1, 6) != 6:
+        return True
+
+
+def handle_game_concluded(event, connection_id, api):
+    try:
+        body = json.loads(event.get("body", "{}"))
+        room_code = body.get("room_code")
+        conclusion = body.get("conclusion")
+
+        db.update_item(
+            Key={"room_id": room_code},
+            UpdateExpression="SET conclusion = :val1",
+            ExpressionAttributeValues={":val1": conclusion},
+        )
+
+        return {"statusCode": 200}
+    except Exception as ex:
+        print("Fehler bei handle game concluded", str(ex))
+        return {"statusCode": 500}

@@ -13,6 +13,7 @@ let playerID = localStorage.getItem("playerID");
 let gameMode = "";
 let superFieldButtonID = "";
 let gameOver = false;
+let trapCounter = 1;
 
 socket.onopen = () => {
   handleOnOpen();
@@ -27,11 +28,15 @@ function test() {
 }
 
 function createRoom() {
-  socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "normal" }));
+  socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "normal", cols: 3, rows: 3 }));
 }
 
 function createSuperRoom() {
   socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "super", cols: 4, rows: 4 }));
+}
+
+function createTicTacShootRoom() {
+  socket.send(JSON.stringify({ action: "create_room", player_id: playerID, game_mode: "shoot", cols: 6, rows: 6 }));
 }
 
 function joinRoom() {
@@ -54,6 +59,8 @@ function leaveRoom() {
     socket.send(JSON.stringify({ action: "leave_room", room_code: roomCode }));
     localStorage.removeItem("currentRoomCode");
     roomCode = "";
+    resetVariables();
+    location.reload();
   }
 }
 
