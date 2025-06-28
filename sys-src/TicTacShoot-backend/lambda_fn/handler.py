@@ -465,6 +465,13 @@ def handle_list_rooms(event, connection_id, api):
 
         open_rooms = []
         for room in rooms:
+            # skip room if any of the values dont exist
+            if not room.get("room_id") or not room.get("time_created"):
+                continue
+
+            if not room.get("connections") or not room.get("game_mode"):
+                continue
+
             if len(room.get("connections", [])) < 2:
                 open_rooms.append(
                     {
