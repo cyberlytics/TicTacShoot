@@ -29,6 +29,9 @@ function updateGameInfo() {
 
 
   if (gameMode === "shoot") {
+    if (trapCounter > 5) {
+      trapCounter = 5;
+    }
     document.getElementById(
       "TicTacShootProbability"
     ).textContent = `Verlierwahrscheinlichkeit der Falle ${trapCounter}/6`;
@@ -81,7 +84,6 @@ function showInRoomUI() {
   document.getElementById("joinRoomBtn").style.display = "none";
   document.getElementById("leaveRoomBtn").style.display = "inline-block";
   document.getElementById("roomListContainer").style.display = "none";
-  document.getElementById("leaveRoomBtn").style.display = "inline-block";
   document.getElementById("createRoomBtn").style.display = "none";
   document.getElementById("createSuperRoomBtn").style.display = "none";
   document.getElementById("createTicTacShootRoomBtn").style.display = "none";
@@ -171,4 +173,21 @@ function updateButtons(pressedTraps) {
       }
     });
   }
+}
+
+
+
+
+
+// Setup for ui.test.js
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    updateGameInfo,
+    initializeBoard,
+    showInRoomUI,
+    showHomepageUI,
+    refreshRoomList,
+    displayRoomList,
+    updateButtons,
+  };
 }

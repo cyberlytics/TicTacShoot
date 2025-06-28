@@ -108,3 +108,16 @@ function concludeGame(result) {
   // notify databank of the game conclusion --> data is called on rejoin
   socket.send(JSON.stringify({ action: "game_concluded", room_code: roomCode, conclusion: result }));
 }
+
+
+
+
+
+// Setup for logic.test.js
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    checkDraw,
+    checkWin,
+    concludeGame,
+  };
+}

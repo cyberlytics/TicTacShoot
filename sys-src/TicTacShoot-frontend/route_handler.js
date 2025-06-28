@@ -234,12 +234,9 @@ function handleMakeMove(message) {
     // if trapbutton was pressed
     if (message.is_trap_button) {
       trapCounter++;
-      if (trapCounter > 5) {
-        trapCounter = 5;
-      }
       console.log("A trap was activated!");
       console.log("Traps pressed", trapCounter);
-      button.style.backgroundColor = "purple";
+      button.style.backgroundColor = "purple";s
 
       if (message.player_lost_to_trap) {
         // reverse result --> if x triggered the trap and got unlucky o wins

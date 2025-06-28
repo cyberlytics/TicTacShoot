@@ -37,3 +37,16 @@ function resetVariables(){
   superFieldButtonID = "";
   gameOver = false;
 }
+
+
+
+
+
+// Setup for utils.test.js
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    generatePlayerID,
+    boardToDict,
+    resetVariables,
+  };
+}
